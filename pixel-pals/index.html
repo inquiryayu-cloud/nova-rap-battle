@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixel Pals</title>
+<meta name="claude:search" content="A drawing and learning game for kids with a pixel-art look. Children draw pixel art on a canvas, press A to Z to see and hear letters, and press numbers 0 to 20 to count. Bigger kids pick a grade from 1 to 6 and play short lessons and quizzes in English and math to earn stars. Similar to a pixel editor plus an educational quiz game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Pixelify+Sans:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#2b1d42;--paper:#fffdf5;--sun:#ffd23f;--coral:#ff8a73;--blue:#8db2ff;--mint:#7be0ad;--main:var(--sun)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#8edcf7;color:var(--ink);font:18px/1.5 Andika,"Comic Sans MS",Verdana,sans-serif;overflow-x:clip}
+h1,h2,h3,button{font-family:Andika,"Comic Sans MS",Verdana,sans-serif;font-weight:700}
+.home h1{font-family:"Pixelify Sans","Courier New",monospace}
+h1,h2,h3,p{margin:0}
+canvas{image-rendering:pixelated;display:block}
+#scene{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+#app{min-height:100%;max-width:1160px;margin:auto;padding:16px 20px 40px;display:flex;flex-direction:column;gap:24px}
+button{border:0;color:var(--ink);background:var(--paper);font-size:20px;min-height:44px;min-width:44px;padding:6px 14px;margin:4px;cursor:pointer;
+ box-shadow:0 -4px var(--ink),0 4px var(--ink),-4px 0 var(--ink),4px 0 var(--ink),inset 0 -5px #2b1d4226;touch-action:manipulation}
+button:hover{filter:brightness(1.06)}
+button:active{transform:translateY(3px)}
+button:focus-visible,canvas:focus-visible{outline:4px solid #fff;outline-offset:5px;z-index:1}
+button[aria-pressed=true]{background:var(--mint)}
+button:disabled{opacity:.45;cursor:default;transform:none}
+h1:focus{outline:0}
+.panel{background:var(--paper);margin:4px;padding:20px;box-shadow:0 -4px var(--ink),0 4px var(--ink),-4px 0 var(--ink),4px 0 var(--ink),0 12px #2b1d4240}
+header{display:flex;align-items:center;gap:12px}
+header h1{flex:1;font-size:clamp(26px,5vw,42px);line-height:1.05}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.big{background:var(--main);font-size:24px;padding:12px 22px}
+
+/* menu */
+.home{flex:1;display:flex;flex-direction:column}
+.home h1{font-size:clamp(52px,12vw,116px);line-height:.95;text-align:center;color:#fff;margin-top:clamp(12px,5vh,56px);
+ text-shadow:4px 0 var(--ink),-4px 0 var(--ink),0 4px var(--ink),0 -4px var(--ink),4px 4px var(--ink),-4px 4px var(--ink),4px -4px var(--ink),-4px -4px var(--ink),0 12px var(--ink)}
+.home>button{position:absolute;top:12px;right:16px}
+.pals{margin-top:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,3vw,40px);align-items:end;padding-bottom:clamp(8px,5vh,50px)}
+.pals button{background:none;box-shadow:none;padding:0;margin:0;display:grid;justify-items:center}
+.pals canvas{width:min(100%,250px);animation:bob 1.4s steps(2) infinite}
+.pals button:nth-child(2) canvas{animation-delay:-.5s}.pals button:nth-child(3) canvas{animation-delay:-.9s}
+.pals span{font-size:clamp(19px,4.2vw,36px);padding:4px clamp(6px,2.4vw,26px) 8px;background:var(--c);margin:4px;
+ box-shadow:0 -4px var(--ink),0 4px var(--ink),-4px 0 var(--ink),4px 0 var(--ink),inset 0 -6px #2b1d4226}
+@keyframes bob{50%{transform:translateY(-10px)}}
+
+/* letters and numbers */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;justify-items:center;gap:16px;text-align:center}
+.stage>canvas{width:min(100%,250px)}
+.stage .low{font-size:clamp(60px,12vw,110px);line-height:1;font-weight:700}
+.stage .pic{width:clamp(80px,17vw,130px);margin:auto}
+.stage p{font-size:clamp(18px,3vw,26px)}
+.count{display:grid;grid-template-columns:repeat(5,minmax(0,46px));gap:4px;justify-content:center;min-height:60px;margin-bottom:8px}
+.count canvas{width:100%}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:8px 6px}
+.keys button{font-size:28px;padding:4px;min-height:54px;margin:4px 3px}
+.keys button:nth-child(4n+1){background:var(--sun)}.keys button:nth-child(4n+2){background:var(--coral)}
+.keys button:nth-child(4n+3){background:var(--mint)}.keys button:nth-child(4n){background:var(--blue)}
+.keys button[aria-pressed=true]{background:#fff;transform:translateY(-6px)}
+
+/* grades */
+.grades{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.grades button{display:grid;justify-items:center;padding:12px 6px;font-size:clamp(19px,3vw,26px)}
+.grades canvas{width:min(80%,120px)}
+.list{display:grid;gap:14px}
+.list button{display:flex;align-items:center;gap:14px;text-align:left;font-size:clamp(20px,3.4vw,26px);padding:12px 18px;min-height:68px}
+.list button span:first-child{flex:1}
+.stars{display:inline-flex;gap:4px;flex:none}.stars canvas{width:28px}
+.quiz{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:24px;align-items:start}
+.learn{background:var(--main)}
+.learn h2,.ask h2{font-size:26px;line-height:1.15;margin-bottom:8px}
+.ask{display:grid;gap:14px}
+.ask h2{font:700 clamp(22px,3.4vw,30px)/1.3 Andika,"Comic Sans MS",Verdana,sans-serif;margin:0;white-space:pre-line}
+.ask svg{width:min(100%,260px);max-height:190px;margin:auto;display:block}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.opts button{font:700 20px/1.3 Andika,"Comic Sans MS",Verdana,sans-serif;min-height:60px}
+.opts .yes{background:var(--mint);opacity:1}
+.opts .no{text-decoration:line-through}
+.bar{display:flex;gap:4px}.bar i{flex:1;height:12px;background:#2b1d4226}.bar i.a{background:#2fae72}.bar i.b{background:var(--sun)}.bar i.c{background:var(--ink)}
+.msg{min-height:44px;font-weight:700}
+.done{text-align:center;display:grid;gap:18px;justify-items:center}.done .stars canvas{width:72px}.done h2{font-size:38px;line-height:1.1}
+
+/* drawing */
+.draw{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+.easel{padding:12px;justify-self:center;width:100%;max-width:calc(100dvh - 130px)}
+#art{width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair}
+.tools{display:grid;gap:14px;padding:16px}
+.tools button{font-size:18px;padding:6px 10px}
+.colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}
+.colors button{min-height:40px;padding:0}
+.colors button[aria-pressed=true]{outline:4px solid var(--ink);outline-offset:-10px;box-shadow:0 0 0 4px var(--ink),inset 0 0 0 5px #fff}
+label{display:flex;align-items:center;gap:10px}
+input[type=color]{width:64px;height:44px;border:4px solid var(--ink);padding:0;background:none}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px}
+.shelf>div{display:grid;gap:4px}.shelf canvas{width:100%}.shelf button{font-size:16px;padding:6px}
+.shelf .paper{background:#fff;padding:8px}
+@media(max-width:760px){.quiz{grid-template-columns:minmax(0,1fr)}.draw{grid-template-columns:minmax(0,1fr) 224px;gap:14px}.tools{padding:12px}}
+@media(max-width:600px){#app{padding:12px 12px 32px;gap:18px}.draw{grid-template-columns:minmax(0,1fr)}.panel{padding:14px}.easel{padding:8px}.grades{grid-template-columns:repeat(2,minmax(0,1fr))}.colors{grid-template-columns:repeat(8,minmax(0,1fr));gap:0}.colors button{min-width:0;margin:4px 3px}.keys{grid-template-columns:repeat(6,minmax(0,1fr))}.keys button{min-width:0}.home h1{font-size:19vw;margin-top:72px}.pals{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 8px}.pals button:first-child{grid-column:1/-1}.pals canvas{width:auto;height:min(23vh,190px)}.pals span{font-size:24px}header button{padding:6px 9px;font-size:17px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<main id="app"></main>
+<script>
+/* ---------- Lesson content ----------
+   English: LESSONS.alphabet[grade-1] = [title, what to learn, questions]
+   Each question line is:  question|right answer|wrong|wrong            */
+const ENGLISH = [
+[ // Grade 1
+['First sounds','Say the word slowly. Listen to the very first sound. Sun starts with sss, so it starts with S.',
+`Which letter does dog start with?|D|B|G
+Which letter does moon start with?|M|N|W
+Which letter does fish start with?|F|V|S
+Which word starts with B?|ball|doll|pig
+Which word starts with T?|tent|lamp|net
+Which letter does rabbit start with?|R|L|B
+Which word starts with H?|hat|cat|map
+Which letter does lion start with?|L|R|I`],
+['Short vowels','The vowels are A, E, I, O and U. Short vowels say: a in cat, e in bed, i in pig, o in dog, u in sun.',
+`c _ t is a pet that says meow.|a|u|o
+b _ d is where you sleep.|e|a|u
+p _ g is pink and says oink.|i|e|o
+s _ n shines in the sky.|u|i|a
+f _ x is an animal with a bushy tail.|o|i|a
+Which one is a vowel?|E|B|T
+Which word has the short u sound?|cup|cap|cop
+Which word has the short i sound?|fish|flag|frog`],
+['Rhyming words','Words rhyme when their endings sound the same. Cat and hat rhyme.',
+`What rhymes with cat?|bat|cup|dog
+What rhymes with bee?|tree|bed|ball
+What rhymes with cake?|lake|cook|kite
+What rhymes with star?|car|stir|sun
+What rhymes with house?|mouse|horse|home
+What rhymes with night?|light|nine|net
+What rhymes with frog?|log|frame|fig
+Which two words rhyme?|king and ring|king and kite|ring and red`],
+['Sentences','A sentence starts with a capital letter and ends with a mark. Telling ends with a period. Asking ends with a question mark.',
+`Which sentence is written correctly?|The dog runs.|the dog runs.|The dog runs
+Which mark ends a question?|?|.|,
+Pick the mark: Where is my hat _|?|.|,
+Pick the mark: I like apples _|.|?|,
+Which one is a whole sentence?|The bird sings.|The bird.|Sings.
+How does a sentence begin?|with a capital letter|with a period|with a small letter
+Which sentence is written correctly?|We can swim.|We can swim|we can Swim.
+Which one is asking something?|Can you jump?|I can jump.|Jump high!`],
+['Spelling small words','Say each sound in the word, then write a letter for each sound. Sh, ch and th are two letters that make one sound.',
+`Which one is spelled right?|ship|shipp|chip-p
+_ _ air is something you sit on.|ch|sh|th
+_ _ eep says baa.|sh|ch|th
+Which one is spelled right?|jump|jumb|gump
+Finish the word: fro _ hops and croaks.|g|b|t
+Which one is spelled right?|they|thay|dhey
+Which one is spelled right?|said|sed|sayd
+_ _ ree comes after two.|th|sh|ch`]],
+[ // Grade 2
+['Magic E','An E at the end is silent. It makes the vowel before it say its own name. Cap becomes cape.',
+`Add magic e to kit. What do you get?|kite|kitt|kait
+Which word has a long a sound?|cake|cat|cap
+Which word has a silent e?|bone|bed|hen
+Add magic e to cub. What do you get?|cube|cubby|cubs
+Which word has a long i sound?|bike|bit|big
+Which word has a long o sound?|rope|rod|rock
+You smell with this.|nose|nos|noes
+Add magic e to tap. What do you get?|tape|taps|teap`],
+['Nouns','A noun names a person, a place, an animal or a thing. Teacher, park, cat and spoon are nouns.',
+`Which word is a noun?|table|loud|sing
+Which noun is a place?|school|sister|spoon
+Which noun is a person?|doctor|garden|pencil
+Find the noun: The tiny kitten slept.|kitten|tiny|slept
+Which word is NOT a noun?|happy|apple|river
+Find the noun: We ate warm bread.|bread|ate|warm
+Which name needs a capital letter?|maria|girl|friend
+Which word is a noun?|cloud|soft|throw`],
+['Verbs','A verb is a doing word. Run, eat and think are verbs.',
+`Which word is a verb?|climb|green|chair
+Find the verb: The frog jumps high.|jumps|frog|high
+Find the verb: Sam reads a book.|reads|Sam|book
+Which word is NOT a verb?|pencil|write|eat
+The birds ___ in the sky.|fly|flies|flying
+She ___ to school every day.|walks|walk|walking
+Find the verb: My brother baked cookies.|baked|brother|cookies
+Which word is a verb?|listen|quiet|ear`],
+['More than one','Most words add s. Words ending in s, x, ch or sh add es. Some words change: one mouse, two mice.',
+`one dog, two ___|dogs|doges|dog
+one box, two ___|boxes|boxs|boxies
+one child, two ___|children|childs|childrens
+one mouse, two ___|mice|mouses|mices
+one brush, two ___|brushes|brushs|brush
+one foot, two ___|feet|foots|feets
+one baby, two ___|babies|babys|babyes
+one tooth, two ___|teeth|tooths|teeths`],
+['Contractions','A contraction squeezes two words into one. The apostrophe shows where letters are missing. Do not becomes don’t.',
+`do not =|don’t|do’nt|dont
+I am =|I’m|Im|I’am
+can not =|can’t|ca’nt|cann’t
+we are =|we’re|were|wer’e
+What does she’ll mean?|she will|she is|she did
+What does isn’t mean?|is not|is it|it is
+they are =|they’re|their|theyr’e
+What does let’s mean?|let us|let is|let his`]],
+[ // Grade 3
+['Adjectives','An adjective describes a noun. It can tell what kind, which one or how many: a red ball, three birds.',
+`Find the adjective: The fluffy dog barked.|fluffy|dog|barked
+Which word is an adjective?|shiny|shine|sun
+Find the adjective: We climbed a steep hill.|steep|climbed|hill
+An ant is small. A crumb is ___ than an ant.|smaller|smallest|more small
+This is the ___ tree in the park.|tallest|taller|most tall
+Find the adjective: Five ducks swam.|Five|ducks|swam
+good, better, ___|best|goodest|bettest
+Which word is NOT an adjective?|quickly|quick|brave`],
+['Prefixes','A prefix goes at the start and changes the meaning. Un- and dis- mean not. Re- means again. Pre- means before.',
+`What does unhappy mean?|not happy|happy again|very happy
+What does rewrite mean?|write again|write badly|not write
+Which prefix means before?|pre-|re-|un-
+Which word means not kind?|unkind|rekind|prekind
+What does disagree mean?|not agree|agree again|agree early
+You heat food again. You ___ it.|reheat|unheat|preheat
+What does misspell mean?|spell wrongly|spell again|spell first
+Which word means to open what is locked?|unlock|relock|mislock`],
+['Synonyms and antonyms','Synonyms mean the same: big and large. Antonyms are opposites: hot and cold.',
+`Which is a synonym for happy?|glad|angry|sleepy
+Which is an antonym of empty?|full|hollow|light
+Which is a synonym for fast?|quick|slow|loud
+Which is an antonym of brave?|fearful|bold|strong
+Which is a synonym for begin?|start|finish|wait
+Which is an antonym of ancient?|modern|old|huge
+Start and finish are...|antonyms|synonyms|rhymes
+Which is a synonym for shout?|yell|whisper|listen`],
+['Past tense','Most verbs add -ed to show it already happened. Some change: go becomes went, eat becomes ate.',
+`Yesterday I ___ to the park.|went|goed|go
+Last night we ___ pizza.|ate|eated|eat
+She ___ the ball to me yesterday.|threw|throwed|throws
+He ___ a picture last week.|drew|drawed|draw
+What is the past tense of stop?|stopped|stoped|stopt
+What is the past tense of carry?|carried|carryed|carryd
+The bird ___ away an hour ago.|flew|flied|flies
+What is the past tense of bring?|brought|bringed|brang`],
+['Whose is it?','Use ’s for one owner: the cat’s bowl. If the owners already end in s, add only an apostrophe: the cats’ bowls.',
+`The hat that belongs to Ben is...|Ben’s hat|Bens hat|Bens’ hat
+Toys shared by two dogs are...|the dogs’ toys|the dogs toys|the dog’s toys
+The tail of one fox is...|the fox’s tail|the foxs tail|the foxes tail
+Books that belong to the children are...|the children’s books|the childrens books|the childrens’ books
+Which one shows one girl owns a bike?|the girl’s bike|the girls’ bike|the girls bike
+The dog wagged ___ tail.|its|it’s|its’
+This pencil belongs to me. It is ___.|mine|my|me
+Which one means many teachers share a room?|the teachers’ room|the teacher’s room|the teachers room`]],
+[ // Grade 4
+['Homophones','Homophones sound the same but have different meanings and spellings. Their = belongs to them. There = a place. They’re = they are.',
+`The kids lost ___ kite.|their|there|they’re
+Put the box over ___.|there|their|they’re
+I want to come ___!|too|to|two
+A ___ buzzed near the flower.|bee|be|bea
+Can you ___ the music?|hear|here|hare
+We ___ the race!|won|one|wun
+The wind ___ the leaves away.|blew|blue|blow
+___ going to love this story.|You’re|Your|Yore`],
+['Adverbs','An adverb tells how, when, where or how often something happens. Many end in -ly: she sang softly.',
+`Find the adverb: The turtle moved slowly.|slowly|turtle|moved
+Find the adverb: We will leave tomorrow.|tomorrow|leave|We
+Which adverb tells how often?|always|loudly|outside
+He answered the question ___.|correctly|correct|correction
+Find the adverb: The kids played outside.|outside|kids|played
+Which word is an adverb?|gently|gentle|friendly
+She runs ___ than I do.|faster|fastest|most fast
+He plays the piano ___.|well|good|nice`],
+['Suffixes','A suffix goes at the end. -ful means full of. -less means without. -er can mean a person who does something.',
+`What does fearless mean?|without fear|full of fear|a scary person
+What does joyful mean?|full of joy|without joy|joy again
+A person who paints is a...|painter|painting|paintful
+Which suffix means can be done?|-able|-less|-ness
+Which word means without hope?|hopeless|hopeful|hoping
+Add -ness to kind.|kindness|kindnes|kindliness
+What does washable mean?|can be washed|was not washed|a person who washes
+Add -ful to beauty.|beautiful|beautyful|beautifull`],
+['Similes and metaphors','A simile compares using like or as: brave as a lion. A metaphor says one thing is another: her smile is sunshine.',
+`“As busy as a bee” is a...|simile|metaphor|fact
+“The classroom was a zoo” is a...|metaphor|simile|question
+Which words often signal a simile?|like or as|and or but|is or was
+“He swims like a fish” means he...|swims well|has fins|hates water
+Finish the simile: as light as a...|feather|brick|whale
+“Time is a thief” is a...|metaphor|simile|rhyme
+Which one is a simile?|Her hair was like silk.|Her hair was silk.|Her hair was soft.
+“My brother is a night owl” means he...|stays up late|can fly|likes birds`],
+['Commas and quotes','Use commas in a list and before the joining word in a long sentence. Put quotation marks around the exact words someone says.',
+`Which list is correct?|I like pears, plums, and figs.|I like, pears plums and figs.|I like pears plums, and, figs.
+Which one is correct?|Mia said, “Let’s go.”|Mia said, Let’s go.|“Mia said, let’s go.”
+Which one is correct?|“Stop!” yelled Dad.|“Stop! yelled Dad.”|Stop! “yelled Dad.”
+Which date is correct?|May 5, 2020|May, 5 2020|May 5 2020,
+Which place is correct?|Paris, France|Paris France|Paris France,
+Which one is correct?|I ran, but I missed the bus.|I ran but, I missed the bus.|I, ran but I missed the bus.
+Which one is correct?|Yes, I can help.|Yes I, can help.|Yes I can, help.
+What do quotation marks show?|exact words spoken|a list of things|a missing letter`]],
+[ // Grade 5
+['Word roots','Many English words are built from Greek and Latin roots. Bio means life, graph means write, port means carry, aqua means water.',
+`What does the root bio mean?|life|book|two
+Which word means to carry across?|transport|transform|translate
+What does tele mean in telephone?|far|loud|small
+A thermometer measures...|heat|length|weight
+What does aqua mean?|water|air|fire
+An autograph is written by...|yourself|a machine|a teacher
+What does the root vis or vid mean?|see|hear|walk
+What does the root dict mean?|say|run|build`],
+['Joining ideas','Conjunctions join words and ideas. And adds, but shows a difference, so shows a result, because gives a reason.',
+`I was tired, ___ I went to bed.|so|but|or
+We stayed in ___ it was raining.|because|but|or
+I like soccer, ___ I don’t like golf.|but|so|because
+Would you like tea ___ milk?|or|so|because
+___ it was cold, we still went swimming.|Although|Because|So
+You can’t play ___ you finish your homework.|until|so|and
+Neither Tom ___ Ana was late.|nor|or|and
+Which word is a conjunction?|unless|under|usually`],
+['Idioms','An idiom means something different from its actual words. “A piece of cake” means very easy.',
+`“It’s raining cats and dogs” means...|it is raining hard|pets are falling|it is sunny
+“Break a leg!” means...|good luck|be careful|get hurt
+“Hit the books” means...|study|throw books|stop reading
+“Under the weather” means...|feeling sick|standing in rain|very happy
+“Spill the beans” means...|tell a secret|make a mess|cook dinner
+“Cost an arm and a leg” means...|be very expensive|hurt a lot|be free
+“Once in a blue moon” means...|very rarely|every night|at midnight
+“Let the cat out of the bag” means...|reveal a secret|free a pet|go shopping`],
+['Perfect tenses','Have or has + a past form links the past to now: I have finished. Had shows what happened before something else in the past.',
+`She has ___ her lunch.|eaten|ate|eat
+We have ___ that movie before.|seen|saw|see
+They ___ lived here since 2015.|have|has|having
+The bus had ___ before we arrived.|left|leave|leaving
+He ___ written three stories.|has|have|having
+I have ___ my keys.|lost|lose|losed
+Which one is correct?|I have gone there.|I have went there.|I has gone there.
+By tomorrow I will have ___ it.|finished|finish|finishing`],
+['Context clues','When you meet a new word, look at the words around it. They often give away the meaning.',
+`The arid desert had not seen rain for years. Arid means...|very dry|very cold|crowded
+She was so famished that she ate three plates. Famished means...|very hungry|very tired|bored
+The colossal statue towered over us. Colossal means...|huge|tiny|old
+He was reluctant and dragged his feet. Reluctant means...|not wanting to|excited|late
+The fragile vase broke at a touch. Fragile means...|easily broken|expensive|heavy
+Unlike her noisy brother, Mia is taciturn. Taciturn means...|quiet|loud|tall
+The path was treacherous, so we moved with great care. Treacherous means...|dangerous|short|pretty
+They were elated when they won. Elated means...|very happy|sad|confused`]],
+[ // Grade 6
+['Pronouns','Subject pronouns do the action: I, he, she, we, they. Object pronouns receive it: me, him, her, us, them. Try the sentence with only the pronoun.',
+`Leo and ___ went fishing.|I|me|myself
+Give the map to Ana and ___.|me|I|myself
+___ and Sam are cousins.|She|Her|Hers
+The coach praised ___.|them|they|theirs
+The person ___ called was my aunt.|who|whom|which
+We made dinner by ___.|ourselves|ourself|us
+To ___ did you write the letter?|whom|who|whose
+Each of the girls brought ___ own lunch.|her|our|its`],
+['Active and passive voice','Active: the subject does the action. The cat chased the mouse. Passive: the action is done to the subject. The mouse was chased by the cat.',
+`“The cake was baked by Omar” is...|passive|active|neither
+“Lina kicked the ball” is...|active|passive|neither
+Make it active: The song was sung by Mia.|Mia sang the song.|The song sang Mia.|The song is sung.
+Make it passive: The wind broke the window.|The window was broken by the wind.|The wind was broken.|The window broke the wind.
+Which sentence is passive?|The letter was sent.|She sent the letter.|She will send it.
+Which sentence is active?|Bees make honey.|Honey is made by bees.|Honey was made.
+Which voice is usually more direct?|active|passive|both the same
+“The game was won by our team.” Who did the action?|our team|the game|nobody`],
+['Clauses','An independent clause can stand alone as a sentence. A dependent clause cannot. It often starts with because, when, if or although.',
+`“When the bell rang” is...|a dependent clause|an independent clause|a full sentence
+“The dog barked” is...|an independent clause|a dependent clause|not a clause
+Finish it: Because it was late, ___|we went home.|and dark.|when we left.
+Which one is a fragment?|If you see him.|I see him.|He left.
+Which one is correct?|I was hungry, so I ate.|I was hungry I ate.|I was hungry, I ate.
+Which mark can join two independent clauses alone?|semicolon|comma|apostrophe
+Which word often starts a dependent clause?|although|the|quickly
+Which one is a complex sentence?|I smiled when she waved.|I smiled and waved.|I smiled.`],
+['Figurative language','Personification gives human traits to things. Hyperbole is wild exaggeration. Alliteration repeats first sounds. Onomatopoeia is a word that sounds like its meaning.',
+`“The wind whispered” is...|personification|hyperbole|alliteration
+“I’ve told you a million times” is...|hyperbole|simile|onomatopoeia
+“Buzz” and “crash” are...|onomatopoeia|metaphor|hyperbole
+“Peter picked purple plums” is...|alliteration|onomatopoeia|simile
+“The sun smiled down” is...|personification|simile|onomatopoeia
+“This bag weighs a ton” is...|hyperbole|personification|alliteration
+“The bacon sizzled” uses...|onomatopoeia|hyperbole|simile
+“Her eyes were like stars” is...|simile|metaphor|alliteration`],
+['Reading between the lines','An inference is a smart guess from clues. The main idea is what the whole text is mostly about.',
+`Ravi grabbed his umbrella and boots. What can you infer?|It is raining.|It is snowing inside.|He is going to bed.
+Mum yawned and rubbed her eyes. She is probably...|tired|angry|hungry
+Jo’s hands shook as she walked on stage. Jo feels...|nervous|bored|sleepy
+Bees carry pollen. Pollen helps plants grow fruit. Main idea?|Bees help plants.|Fruit is sweet.|Bees can sting.
+What supports a main idea?|details|the page number|the font
+Everyone jumped out and yelled “Surprise!” What is it?|a party|a test|a storm
+“I think dogs are the best pets” is...|an opinion|a fact|an inference
+An author who wants to change your mind writes to...|persuade|entertain|list`]]
+];
+
+/* Math: each topic makes a fresh question every time.
+   A question is {q, a, w:[wrong answers], pic: optional drawing} */
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[R(0,a.length-1)];
+const shuffle=a=>{a=[...a];for(let i=a.length;i-->1;){const j=R(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a), fr=(n,d)=>{const g=gcd(n,d);return d/g===1?''+n/g:n/g+'/'+d/g};
+const neg=n=>(''+n).replace('-','−');
+const N=(q,a,pic,near=[],min=0)=>{const s=new Set(near.filter(x=>x!==a&&x>=min));let k=1;
+  while(s.size<3){const v=a+pick([-1,1])*R(1,3+k++/3|0);if(v!==a&&v>=min)s.add(v)}
+  return{q,a:neg(a),w:[...s].slice(0,3).map(neg),pic}};
+const svg=(b,s)=>`<svg viewBox="${b}" role="img" aria-label="Picture for the question" fill="none" stroke="#2b1d42" stroke-width="4" stroke-linejoin="round">${s}</svg>`;
+const poly=(n,r=60)=>svg('0 0 140 140',`<polygon fill="#8db2ff" points="${Array.from({length:n},(_,i)=>{const t=-Math.PI/2+(i+(n===4?.5:0))*2*Math.PI/n;return 70+r*Math.cos(t)+','+(70+r*Math.sin(t))})}"/>`);
+const fbar=(n,d)=>svg('0 0 244 64',Array.from({length:d},(_,i)=>`<rect x="${2+i*240/d}" y="2" width="${240/d}" height="60" fill="${i<n?'#ff8a73':'#fff'}"/>`).join(''));
+const rect=(w,h)=>svg('0 0 250 160',`<rect x="60" y="10" width="${w*15}" height="${h*13}" fill="#7be0ad"/><g fill="#2b1d42" stroke="none" font-size="20" font-weight="700"><text x="${60+w*7.5}" y="${h*13+34}" text-anchor="middle">${w} cm</text><text x="50" y="${17+h*6.5}" text-anchor="end">${h} cm</text></g>`);
+const angle=d=>{const t=d*Math.PI/180;return svg('0 0 240 130',`<path d="M220 112H120L${120+100*Math.cos(t)} ${112-100*Math.sin(t)}" stroke-width="7"/><circle cx="120" cy="112" r="6" fill="#ff8a73"/>`)};
+const MATH = [
+[
+['Adding','Put two groups together and count them all. 3 + 2 = 5. Start from the bigger number and count on.',()=>{const a=R(1,10),b=R(1,10);return N(`${a} + ${b} = ?`,a+b)}],
+['Taking away','Start with the first number and count back. 7 − 2: say 7, then 6, 5. The answer is 5.',()=>{const a=R(4,18),b=R(1,Math.min(a,9));return N(`${a} − ${b} = ?`,a-b)}],
+['Tens and ones','In 34, the 3 means 3 tens and the 4 means 4 ones. 34 is 30 + 4.',()=>{const t=R(2,9),o=pick([1,2,3,4,5,6,7,8,9].filter(x=>x!==t)),n=t*10+o;return pick([()=>N(`How many tens are in ${n}?`,t,0,[o,n]),()=>N(`How many ones are in ${n}?`,o,0,[t,n]),()=>N(`${t} tens and ${o} ones make...`,n,0,[o*10+t,t+o])])()}],
+['Bigger or smaller','Look at the tens first. If they match, look at the ones. > means greater than, < means less than.',()=>{const a=R(10,99);let b=R(10,99);if(R(0,4)===0)b=a;return{q:`Which sign fits?\n${a}  ?  ${b}`,a:a>b?'>':a<b?'<':'=',w:['>','<','='].filter(s=>s!==(a>b?'>':a<b?'<':'='))}}],
+['Shapes','Count the sides. A triangle has 3, a square has 4 equal sides, a pentagon has 5 and a hexagon has 6. A circle has none.',()=>{const S=[['triangle',3],['square',4],['pentagon',5],['hexagon',6]],s=pick(S);return R(0,1)?{q:'What shape is this?',a:s[0],w:S.filter(x=>x!==s).map(x=>x[0]),pic:poly(s[1])}:N(`How many sides does a ${s[0]} have?`,s[1],poly(s[1]))}]
+],[
+['Adding big numbers','Add the ones first. If you get 10 or more, carry a ten. 27 + 15: 7 + 5 = 12, so write 2 and carry 1. The answer is 42.',()=>{const a=R(12,69),b=R(11,89-a+10);return N(`${a} + ${b} = ?`,a+b,0,[a+b-10,a+b+10])}],
+['Subtracting big numbers','Subtract the ones first. If you can’t, borrow a ten. 42 − 15: 12 − 5 = 7, then 3 − 1 = 2 tens. The answer is 27.',()=>{const a=R(40,99),b=R(11,a-11);return N(`${a} − ${b} = ?`,a-b,0,[a-b+10,a-b-10])}],
+['Odd and even','Even numbers end in 0, 2, 4, 6 or 8 and split into pairs. Odd numbers end in 1, 3, 5, 7 or 9.',()=>{const e=R(0,1),m=()=>R(5,49)*2+(e?1:0),r=R(5,49)*2+(e?0:1),w=new Set;while(w.size<3)w.add(m());return{q:`Which number is ${e?'even':'odd'}?`,a:''+r,w:[...w].map(String)}}],
+['Telling time','The short hand shows the hour. The long hand shows the minutes. Count by 5 for each number it passes.',()=>{const h=R(1,12),m=R(0,11)*5,f=(h,m)=>h+':'+String(m).padStart(2,'0'),p=(l,t)=>`M70 70L${70+l*Math.sin(t)} ${70-l*Math.cos(t)}`,a=f(h,m),w=new Set([f(h%12+1,m),f(h,(m+30)%60),f(h,(m+10)%60)]);
+ return{q:'What time is it?',a,w:[...w],pic:svg('0 0 140 140',`<circle cx="70" cy="70" r="66" fill="#fff"/><g fill="#2b1d42" stroke="none" font-size="14" font-weight="700" text-anchor="middle">${Array.from({length:12},(_,i)=>`<text x="${70+54*Math.sin((i+1)*Math.PI/6)}" y="${75-54*Math.cos((i+1)*Math.PI/6)}">${i+1}</text>`).join('')}</g><path d="${p(26,(h%12+m/60)*Math.PI/6)}" stroke-width="7"/><path d="${p(42,m*Math.PI/30)}" stroke="#d8432b"/>`)}}],
+['Skip counting','Jump by the same amount each time. By 5s: 5, 10, 15, 20. Find the jump, then add it.',()=>{const s=pick([2,3,4,5,10]),a=s*R(1,8);return N(`What comes next?\n${a}, ${a+s}, ${a+2*s}, ?`,a+3*s,0,[a+4*s,a+2*s+1])}]
+],[
+['Times tables','Multiplying is adding equal groups. 4 × 3 is 4 groups of 3: 3 + 3 + 3 + 3 = 12.',()=>{const a=R(2,10),b=R(2,10);return N(`${a} × ${b} = ?`,a*b,0,[a*(b+1),a*(b-1),a+b])}],
+['Sharing equally','Dividing splits into equal groups. 12 ÷ 3 = 4 because 3 × 4 = 12.',()=>{const a=R(2,10),b=R(2,10);return N(`${a*b} ÷ ${a} = ?`,b)}],
+['Fractions','The bottom number is how many equal parts there are. The top number is how many we have. 1/4 is one part out of four.',()=>{const d=R(3,8),n=pick([...Array(d-1).keys()].map(x=>x+1).filter(x=>x*2!==d));const w=[`${d-n}/${d}`,`${n}/${d+1}`,`${n+1}/${d+2}`].filter(x=>{const[p,q]=x.split('/');return p*d!==q*n});return{q:'What fraction is colored?',a:`${n}/${d}`,w,pic:fbar(n,d)}}],
+['Area and perimeter','Area is the space inside: length × width. Perimeter is the walk around the edge: add all four sides.',()=>{const w=R(4,12),h=R(2,8),p=R(0,1),A=w*h,P=2*(w+h);return N(`What is the ${p?'perimeter (cm)':'area (square cm)'}?`,p?P:A,rect(w,h),[p?A:P,w+h])}],
+['Rounding','To round to the nearest 10, look at the ones. 5 or more goes up, 4 or less goes down. 47 rounds to 50.',()=>{const u=pick([10,100]),n=u===10?R(11,98):R(110,989),a=Math.round(n/u)*u;return N(`Round ${n} to the nearest ${u}.`,a,0,[a+u,a-u,a+2*u])}]
+],[
+['Multiplying big numbers','Split the big number up. 23 × 4 is 20 × 4 plus 3 × 4. That is 80 + 12 = 92.',()=>{const a=R(12,99),b=R(3,12);return N(`${a} × ${b} = ?`,a*b,0,[a*b+10,a*b-b,a*b+b])}],
+['Remainders','Sometimes a bit is left over. 17 ÷ 5 = 3 R 2, because 5 × 3 = 15 and 2 are left.',()=>{const d=R(3,9),k=R(2,11),r=R(1,d-1),f=(k,r)=>`${k} R ${r}`;return{q:`${d*k+r} ÷ ${d} = ?`,a:f(k,r),w:[f(k+1,r),f(k,r===1?2:r-1),f(k-1,r)]}}],
+['Equal fractions','Multiply or divide the top and bottom by the same number. 1/2 = 2/4 = 4/8.',()=>{const[n,d]=pick([[1,2],[1,3],[2,3],[1,4],[3,4],[2,5],[3,5]]),k=R(2,5);return{q:`Which fraction equals ${n}/${d}?`,a:`${n*k}/${d*k}`,w:[`${n*k+1}/${d*k}`,`${n*k}/${d*k+1}`,`${n*k+2}/${d*k}`]}}],
+['Angles','A right angle is 90°, like the corner of a page. Acute is smaller, obtuse is bigger, and a straight line is 180°.',()=>{const T=['acute','right','obtuse','straight'],t=R(0,3),d=[R(4,15)*5,90,R(21,33)*5,180][t];return{q:`This angle is ${d}°. What kind is it?`,a:T[t],w:T.filter(x=>x!==T[t]),pic:angle(d)}}],
+['Factors and primes','Factors divide a number with nothing left over. A prime has exactly two factors: 1 and itself. 7 is prime. 8 is not.',()=>{const P=[7,11,13,17,19,23,29,31,37,41,43,47],C=[9,15,21,25,27,33,35,39,45,49,51];if(R(0,1))return{q:'Which number is prime?',a:''+pick(P),w:shuffle(C).slice(0,3).map(String)};const n=pick([12,18,20,24,28,30,36,40]),r=[...Array(n-2).keys()].map(x=>x+2);return{q:`Which number is a factor of ${n}?`,a:''+pick(r.filter(x=>x>2&&n%x===0)),w:shuffle(r.filter(x=>n%x&&x<n)).slice(0,3).map(String)}}]
+],[
+['Adding decimals','Line up the decimal points, then add as usual. 1.5 + 2.7 = 4.2.',()=>{const a=R(11,99),b=R(11,99),f=x=>(x/10).toFixed(1);return{q:`${f(a)} + ${f(b)} = ?`,a:f(a+b),w:[f(a+b+10),f(a+b-10),f(a+b+1)]}}],
+['Adding fractions','Make the bottoms match first. 1/2 + 1/3 = 3/6 + 2/6 = 5/6.',()=>{const[b,d]=pick([[2,3],[2,5],[3,4],[2,4],[3,5],[4,5],[3,6]]),t=b+d;return fracQ(`1/${b} + 1/${d} = ?`,t,b*d,[[2,t],[1,b*d],[t+1,b*d],[1,t]])}],
+['Multiplying fractions','Multiply the tops, multiply the bottoms, then simplify. 1/2 × 2/3 = 2/6 = 1/3.',()=>{const b=R(2,5),d=R(3,7),a=R(1,b-1),c=R(1,d-1);return fracQ(`${a}/${b} × ${c}/${d} = ?`,a*c,b*d,[[a+c,b+d],[a*c+1,b*d],[a*d,b*c],[a*c,b+d],[a*c+2,b*d]])}],
+['Volume','Volume is the space inside a box: length × width × height. A 2 by 3 by 4 box holds 24 cubes.',()=>{const a=R(2,9),b=R(2,8),c=R(2,6);return N(`A box is ${a} cm long, ${b} cm wide and ${c} cm high. What is its volume in cubic cm?`,a*b*c,0,[a+b+c,a*b+c,a*b*(c+1)])}],
+['Order of operations','Do brackets first, then × and ÷, then + and −. 2 + 3 × 4 = 2 + 12 = 14.',()=>{const a=R(2,9),b=R(2,9),c=R(2,9);return pick([()=>N(`${a} + ${b} × ${c} = ?`,a+b*c,0,[(a+b)*c,a*b+c]),()=>N(`(${a} + ${b}) × ${c} = ?`,(a+b)*c,0,[a+b*c,a*c+b]),()=>N(`${a*b+c} − ${a} × ${b} = ?`,c,0,[(a*b+c-a)*b])])()}]
+],[
+['Ratios','A ratio compares amounts. Multiply both sides by the same number to keep it equal. 2 : 3 = 4 : 6.',()=>{const a=R(1,6),b=a+R(1,5),k=R(2,7);return R(0,1)?N(`${a} : ${b} = ${a*k} : ?`,b*k,0,[b+k,a*k+b]):N(`A drink needs ${a} cups of juice for every ${b} cups of water. With ${a*k} cups of juice, how many cups of water?`,b*k,0,[b+k,a*k+b])}],
+['Percents','Percent means out of 100. 10% is one tenth, 25% is a quarter, 50% is half. 20% of 50 is 10.',()=>{const p=pick([10,20,25,50,75]),n=R(2,15)*20;return N(`What is ${p}% of ${n}?`,p*n/100,0,[p,n-p*n/100,p*n/50])}],
+['Negative numbers','Numbers below zero are negative. Adding moves right on the number line, subtracting moves left. 3 − 5 = −2.',()=>{const a=R(-9,9),b=R(2,12),s=R(0,1),r=s?a+b:a-b;return N(`${neg(a)} ${s?'+':'−'} ${b} = ?`,r,0,[-r,s?a-b:a+b],-99)}],
+['Solve for x','Do the same thing to both sides until x is alone. x + 3 = 10: take away 3, so x = 7.',()=>{const x=R(2,12),a=R(2,9),b=R(1,15);return pick([()=>N(`x + ${b} = ${x+b}\nWhat is x?`,x,0,[x+2*b]),()=>N(`${a}x = ${a*x}\nWhat is x?`,x,0,[a*x-a]),()=>N(`${a}x + ${b} = ${a*x+b}\nWhat is x?`,x,0,[a*x])])()}],
+['Averages','To find the mean, add all the numbers and divide by how many there are. 2, 4, 9: 15 ÷ 3 = 5.',()=>{const m=R(5,20),d=R(1,4),e=R(1,4),v=shuffle([m-d,m+d+e,m-e,m]);return N(`What is the mean of\n${v.join(', ')}?`,m,0,[4*m])}]
+]];
+/* fraction question whose wrong answers never equal the right one */
+function fracQ(q,n,d,ws){const w=[];for(const[a,b]of ws.concat([[n+3,d],[n+4,d],[n+5,d]]))if(a*d!==b*n&&!w.includes(fr(a,b))&&w.length<3)w.push(fr(a,b));return{q,a:fr(n,d),w}}
+
+const SECTORS={alphabet:{name:'Alphabet',color:'#ffb3a3',main:'#ff8a73',topics:ENGLISH},numbers:{name:'Numbers',color:'#b7ccff',main:'#8db2ff',topics:MATH}};
+const WORDS='Apple 🍎,Ball ⚽,Cat 🐱,Dog 🐶,Egg 🥚,Fish 🐟,Grapes 🍇,Hat 🎩,Insect 🐞,Juice 🧃,Key 🔑,Lion 🦁,Moon 🌙,Nut 🥜,Octopus 🐙,Pig 🐷,Queen 👸,Rainbow 🌈,Sun 🌞,Tree 🌳,Umbrella 🌂,Van 🚐,Whale 🐳,Fox 🦊,Yarn 🧶,Zebra 🦓'.split(',').map(s=>s.split(' '));
+const NUMS='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+const THINGS=[['apple','🍎'],['fish','🐟','fish'],['star','⭐'],['strawberry','🍓','strawberries'],['balloon','🎈'],['duck','🦆'],['flower','🌼']];
+const PICTURES=['🐱','🐶','🦊','🐸','🦁','🐙','🐳','🦄','🍓','🍩','🌈','🚀','🌳','⭐','🏠','🚗'];
+/* 5x7 pixel letters: five columns each, lowest bit is the top row */
+const FONT={};'0 3E5149453E,1 00427F4000,2 4261514946,3 2241494936,4 1814127F10,5 2745454539,6 3C4A494930,7 0171090503,8 3649494936,9 064949291E,A 7C1211127C,B 7F49494936,C 3E41414122,D 7F4141221C,E 7F49494941,F 7F09090901,G 3E4149497A,H 7F0808087F,I 00417F4100,J 2040413F01,K 7F08142241,L 7F40404040,M 7F020C027F,N 7F0408107F,O 3E4141413E,P 7F09090906,Q 3E4151215E,R 7F09192946,S 4649494931,T 01017F0101,U 3F4040403F,V 1F2040201F,W 3F4038403F,X 6314081463,Y 0708700807,Z 6151494543'.split(',').forEach(s=>FONT[s[0]]=s.slice(2).match(/../g).map(h=>parseInt(h,16)));
+const HUES=['#ffd23f','#ff8a73','#7be0ad','#8db2ff','#ffa6d5','#ffb04a'];
+</script>
+<script>
+{
+const $=(s,e=document)=>e.querySelector(s), $$=(s,e=document)=>[...e.querySelectorAll(s)], app=$('#app'), INK='#2b1d42';
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('pixelpals-'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('pixelpals-'+k,JSON.stringify(v));return true}catch{return false}};
+let stars=load('stars',{}), sound=load('sound',true), shelf=load('shelf',[]);
+
+/* ---------- sound ---------- */
+let ac;
+const beep=(...fs)=>{if(!sound)return;try{ac??=new AudioContext;ac.resume();fs.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.09;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.13)})}catch{}};
+const hush=()=>{try{speechSynthesis.cancel()}catch{}};
+const say=t=>{if(!sound)return;try{hush();const u=new SpeechSynthesisUtterance(t.replace(/_( ?_)*/g,' blank ').replace(/−/g,' minus ').replace(/×/g,' times ').replace(/÷/g,' divided by '));u.lang='en-US';u.rate=.85;speechSynthesis.speak(u)}catch{}};
+
+/* ---------- pixel pictures ---------- */
+const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const shade=(hex,k)=>'#'+[1,3,5].map(i=>{const v=parseInt(hex.substr(i,2),16);return Math.round(k>0?v+(255-v)*k:v*(1+k)).toString(16).padStart(2,'0')}).join('');
+const lit=(ch,x,y)=>x>=0&&x<5&&y>=0&&y<7&&(FONT[ch][x]>>y&1);
+/* cell(x,y) gives a colour or nothing; this adds outline, light and shadow */
+function sprite(c,w,h,ox,oy,cell){const g=c.getContext('2d');
+  const each=f=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=cell(x,y);if(k)f(x,y,k)}};
+  g.fillStyle=INK;each((x,y)=>g.fillRect(ox+x-1,oy+y-1,3,3));
+  each((x,y,k)=>{g.fillStyle=!cell(x,y-1)||!cell(x-1,y)?shade(k,.45):!cell(x,y+1)||!cell(x+1,y)?shade(k,-.22):k;g.fillRect(ox+x,oy+y,1,1)});return g}
+function pal(kind,color,ey=11){const c=cv(27,32),g=c.getContext('2d'),b=(k,x,y,w,h)=>{g.fillStyle=k;g.fillRect(x,y,w,h)};
+  b(INK,9,22,2,8);b(INK,16,22,2,8);b(INK,7,29,4,2);b(INK,16,29,4,2);
+  b(INK,2,13,5,2);b(INK,1,10,2,4);b(INK,20,13,5,2);b(INK,24,10,2,4);
+  if(kind==='pencil')sprite(c,15,23,6,1,(x,y)=>{const d=Math.abs(x-7);return y<0||y>22?0:y<3?d<=y/2&&INK:y<8?d<=y/1.7&&'#f6cf9b':d>5?0:y<18?(d<2?'#ffe27a':'#ffc21f'):y<20?'#b9c3d6':'#ff8fb4'});
+  else sprite(c,15,21,6,3,(x,y)=>x>=0&&y>=0&&lit(kind,x/3|0,y/3|0)&&color);
+  for(const x of[9,14]){b(INK,x-1,ey-1,6,6);b('#fff',x,ey,4,4);b(INK,x+1,ey+1,2,3)}
+  if(kind==='pencil'){b(INK,11,ey+6,1,1);b(INK,12,ey+7,3,1);b(INK,15,ey+6,1,1)}return c}
+function block(ch,color){const n=ch.length,c=cv(n*17+1,25);[...ch].forEach((k,i)=>sprite(c,15,21,2+i*17,2,(x,y)=>x>=0&&y>=0&&lit(k,x/3|0,y/3|0)&&color));return c}
+/* turns an emoji into real chunky pixels */
+const memo={};
+function pixels(e,n=20){const id=e+n;if(memo[id])return memo[id];const a=cv(128,128),g=a.getContext('2d');g.font='100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(e,64,70);
+  const c=cv(n,n),k=c.getContext('2d',{willReadFrequently:true});k.imageSmoothingQuality='high';k.drawImage(a,0,0,n,n);const d=k.getImageData(0,0,n,n);for(let i=3;i<d.data.length;i+=4)d.data[i]=d.data[i]>120?255:0;k.putImageData(d,0,0);return memo[id]=c}
+const copy=c=>{const d=cv(c.width,c.height);d.getContext('2d').drawImage(c,0,0);return d};
+function star(on){const c=cv(13,13),rows=['000001','000011','000011','000111','111111','011111','001111','000111','001111','001110','011000'];sprite(c,11,11,1,1,(x,y)=>y>=0&&y<11&&x>=0&&x<11&&rows[y][x>5?10-x:x]==='1'&&(on?'#ffd23f':'#cfc8d8'));return c}
+const starRow=n=>{const s=document.createElement('span');s.className='stars';s.setAttribute('role','img');s.setAttribute('aria-label',n+' of 3 stars');for(let i=0;i<3;i++)s.append(star(i<n));return s};
+
+/* ---------- the pixel world behind everything ---------- */
+let sky='#8edcf7',home=true;
+function scene(){const c=$('#scene'),P=innerWidth<600?4:6,W=c.width=Math.ceil(innerWidth/P),H=c.height=Math.ceil(innerHeight/P),g=c.getContext('2d'),b=(k,x,y,w,h)=>{g.fillStyle=k;g.fillRect(Math.round(x),Math.round(y),w,h)};
+  const base=home?H*.74:H*.9;let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+  for(let i=0;i<5;i++){const y=Math.floor(i*base/5),k=shade(sky,i*.13);b(k,0,y,W,H-y);if(i)for(let x=0;x<W;x+=2)b(k,x+(i%2),y-1,1,1)}
+  const sx=W*.13,sy=H*.16,r=home?Math.min(W,H)*.09+3:7;
+  for(const[q,k]of[[r+3,'#fff0a8'],[r,'#ffd23f'],[r-3,'#ffe27a']])for(let y=-q|0;y<=q;y++){const w=Math.sqrt(q*q-y*y)|0;b(k,sx-w,sy+y,w*2+1,1)}
+  for(const[x,y,z]of home?[[.3,.1,1.2],[.72,.17,1.5],[.93,.4,1],[.04,.44,1.1]]:[[.5,.05,1],[.92,.3,1.2],[.03,.55,1]]){const X=x*W,Y=y*H,w=16*z|0;b('#d9f1ff',X-w/2,Y+3,w+4,3);b('#fff',X-w/2,Y,w+4,4);b('#fff',X-w/4,Y-3,w/2|0,3);b('#fff',X+w/8,Y-5,w/3|0,5)}
+  const hill=(k,top,amp,f,p)=>{for(let x=0;x<W;x++){const y=Math.round(top-amp*Math.sin(x/W*f+p));b(shade(k,.3),x,y,1,1);b(k,x,y+1,1,H)}};
+  if(home)hill('#9ad9c4',base-H*.09,H*.06,7,1);hill('#6fcf8a',base-H*.03,H*.045,5,3.6);
+  const tree=(x,y,z)=>{b('#8a5638',x-1,y-5,3,7);b('#6b3f2a',x+1,y-5,1,7);b('#2f9e62',x-z,y-5-z*1.4,z*2+1,z*1.4|0);b('#2f9e62',x-z+2,y-7-z*1.4,z*2-3,3);b('#57c47d',x-z+1,y-5-z*1.4,z,3);b('#217a4b',x-z,y-7,z*2+1,2);b('#ff6b57',x-2,y-9,2,2);b('#ff6b57',x+2,y-12,2,2)};
+  if(home){tree(W*.03+4|0,base+H*.02|0,7);tree(W*.97-5|0,base+H*.02|0,8);if(W>140){tree(W*.35|0,base-1|0,5);tree(W*.66|0,base|0,5)}}
+  hill('#4fbf6b',base+H*.035,H*.02,9,.4);
+  for(let i=0;i<W*(H-base)/70;i++){const x=rnd()*W|0,y=base+H*.07+rnd()*(H-base)|0;if(rnd()<.5){b('#3aa558',x,y,1,2);b('#3aa558',x+2,y,1,2)}else{const k=['#fff','#ffa6d5','#ffd23f','#ff8a73'][rnd()*4|0];b(k,x-1,y,3,1);b(k,x,y-1,1,3);b('#ffb04a',x,y,1,1);b('#2f9e62',x,y+2,1,2)}}
+}
+addEventListener('resize',scene);
+
+/* ---------- moving between screens ---------- */
+const go=h=>{hush();location.hash===('#'+h)?route():location.hash=h};
+const add=(tag,o={},...kids)=>{const e=Object.assign(document.createElement(tag),o);e.append(...kids);return e};
+const soundBtn=()=>{const b=add('button',{id:'sound',type:'button'}),t=()=>{b.textContent=sound?'Sound on':'Sound off';b.setAttribute('aria-pressed',sound)};b.onclick=()=>{sound=!sound;save('sound',sound);if(!sound)hush();t();beep(520)};t();return b};
+function screen(title,back,color,main){sky=color;home=false;scene();app.className='';app.style.setProperty('--main',main);
+  const h=add('h1',{textContent:title,tabIndex:-1});app.replaceChildren(add('header',{},add('button',{textContent:'Back',type:'button',onclick:()=>{beep(330);go(back)}}),h,soundBtn()));h.focus({preventScroll:true});scrollTo(0,0)}
+let onKey=null,quiz=null;
+function route(){const h=location.hash.slice(1);onKey=null;let m;
+  if(h==='draw')return drawScreen();
+  if(h==='alphabet')return letters();
+  if(h==='numbers')return numbers();
+  if(m=h.match(/^(alphabet|numbers)-grades$/))return grades(m[1]);
+  if(m=h.match(/^(alphabet|numbers)-grade-([1-6])$/))return topics(m[1],+m[2]);
+  if(m=h.match(/^(alphabet|numbers)-grade-([1-6])-lesson-([1-5])$/))return lesson(m[1],+m[2],+m[3]);
+  menu()}
+addEventListener('hashchange',route);
+addEventListener('keydown',e=>{if(onKey&&!/INPUT/.test(e.target.tagName))onKey(e)});
+
+function menu(){sky='#6fcdf5';home=true;scene();app.className='home-page';
+  const p=add('div',{className:'pals'});
+  for(const[name,to,k,c,ey]of[['Draw','draw','pencil','#ffd23f',10],['Alphabet','alphabet','A','#ff8a73',14],['Numbers','numbers','3','#8db2ff',10]]){const s=add('span',{textContent:name});s.style.setProperty('--c',c);p.append(add('button',{type:'button',id:'go-'+to,onclick:()=>{beep(440,660);go(to)}},pal(k,c,ey),s))}
+  const box=add('div',{className:'home'},add('h1',{textContent:'Pixel Pals'}),p,soundBtn());app.replaceChildren(box)}
+
+/* ---------- letters and numbers for little ones ---------- */
+function reveal(target,src){const g=target.getContext('2d');target.width=src.width;target.height=src.height;const rows=Math.ceil(src.height/3),cols=Math.ceil(src.width/3),order=shuffle([...Array(rows*cols).keys()]);
+  let i=calm.matches?order.length:0;if(!i){const step=()=>{if(!target.isConnected||target.run!==me)return;for(let k=0;k<Math.ceil(order.length/16)&&i<order.length;k++,i++){const x=order[i]%cols*3,y=(order[i]/cols|0)*3;g.drawImage(src,x,y,3,3,x,y,3,3)}if(i<order.length)requestAnimationFrame(step)};const me=target.run={};step()}else{target.run={};g.drawImage(src,0,0)}}
+const bigKids=s=>add('button',{type:'button',className:'big',id:'big-kids',textContent:'Big kids: grades 1 to 6',onclick:()=>{beep(440,550,660);go(s+'-grades')}});
+let letter=0,number=3,typed=0;
+function letters(){const S=SECTORS.alphabet;screen('Alphabet','',S.color,S.main);
+  const c=cv(18,25),side=add('div',{ariaLive:'polite'}),keys=add('div',{className:'keys'});
+  const show=(i,talk=true)=>{letter=i;const L=String.fromCharCode(65+i),[w,e]=WORDS[i];reveal(c,block(L,HUES[i%6]));const p=copy(pixels(e));p.className='pic';
+    const line=L==='X'?'Fox ends with X':`${L} is for ${w}`;side.replaceChildren(add('div',{className:'low',textContent:L+L.toLowerCase()}),p,add('p',{textContent:line}));
+    $$('button',keys).forEach((b,k)=>b.setAttribute('aria-pressed',k===i));if(talk){beep(300+i*22);say(`${L}. ${line}`)}};
+  for(let i=0;i<26;i++)keys.append(add('button',{type:'button',textContent:String.fromCharCode(65+i),onclick:()=>show(i)}));
+  c.setAttribute('aria-hidden','true');
+  app.append(add('div',{className:'panel stage'},c,side),keys,add('div',{className:'row'},bigKids('alphabet'),add('button',{type:'button',id:'trace',textContent:'Color this letter',onclick:()=>trace(String.fromCharCode(65+letter))})));
+  onKey=e=>{if(/^[a-z]$/i.test(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey)show(e.key.toUpperCase().charCodeAt(0)-65)};show(letter,false)}
+function numbers(){const S=SECTORS.numbers;screen('Numbers','',S.color,S.main);
+  const c=cv(18,25),side=add('div',{ariaLive:'polite'}),keys=add('div',{className:'keys'});
+  const show=(n,talk=true)=>{number=n;reveal(c,block(''+n,HUES[(n+3)%6]));const[t,e,pl]=THINGS[n%7],box=add('div',{className:'count'});for(let i=0;i<n;i++)box.append(copy(pixels(e,16)));
+    const line=`${n?NUMS[n]:'zero'} ${n===1?t:pl||t+'s'}`;side.replaceChildren(...(n?[box]:[]),add('p',{textContent:line[0].toUpperCase()+line.slice(1)}));
+    $$('button',keys).forEach((b,k)=>b.setAttribute('aria-pressed',k===n));if(talk){beep(300+n*25);say(line)}};
+  for(let i=0;i<21;i++)keys.append(add('button',{type:'button',textContent:i,onclick:()=>show(i)}));
+  c.setAttribute('aria-hidden','true');
+  app.append(add('div',{className:'panel stage'},c,side),keys,add('div',{className:'row'},bigKids('numbers'),add('button',{type:'button',id:'trace',textContent:'Color this number',onclick:()=>trace(''+number)})));
+  onKey=e=>{if(!/^\d$/.test(e.key))return;const two=number*10+ +e.key,quick=Date.now()-typed<1000;typed=Date.now();show(quick&&number&&two<=20?two:+e.key)};show(number,false)}
+
+/* ---------- grades, lessons, quizzes ---------- */
+const key=(s,g,l)=>`${s}-${g}-${l}`;
+function grades(s){const S=SECTORS[s];screen(S.name+': pick your grade',s,S.color,S.main);const box=add('div',{className:'grades'});
+  for(let g=1;g<=6;g++){const n=S.topics[g-1].reduce((t,_,i)=>t+(stars[key(s,g,i+1)]||0),0);box.append(add('button',{type:'button',onclick:()=>{beep(400+g*40);go(`${s}-grade-${g}`)}},pal(''+g,HUES[g-1],10),add('span',{textContent:'Grade '+g}),add('span',{textContent:`${n} of 15 stars`,style:'font:400 16px Andika,sans-serif'})))}app.append(box)}
+function topics(s,g){const S=SECTORS[s];screen(`${S.name}: grade ${g}`,s+'-grades',S.color,S.main);const box=add('div',{className:'list'});
+  S.topics[g-1].forEach((t,i)=>box.append(add('button',{type:'button',onclick:()=>{beep(440,550);quiz=null;go(`${s}-grade-${g}-lesson-${i+1}`)}},add('span',{textContent:t[0]}),starRow(stars[key(s,g,i+1)]||0))));app.append(box)}
+const LEN=6;
+function makeQuiz(k,src){let qs=[];if(typeof src==='string')qs=shuffle(src.split('\n')).slice(0,LEN).map(l=>{const[q,a,...w]=l.split('|');return{q,a,w}});else for(let t=0;qs.length<LEN&&t<80;t++){const q=src();if(t>60||!qs.some(p=>p.q===q.q&&p.a===q.a&&p.pic===q.pic))qs.push(q)}
+  qs.forEach(q=>{q.o=/^[<>=]$/.test(q.a)?['<','=','>']:shuffle([q.a,...q.w]);q.no=[]});return{k,qs,i:0,res:[],right:false}}
+function lesson(s,g,l){const S=SECTORS[s],[title,text,src]=S.topics[g-1][l-1],k=key(s,g,l),up=`${s}-grade-${g}`;screen(title,up,S.color,S.main);if(quiz?.k!==k)quiz=makeQuiz(k,src);
+  const ask=add('section',{className:'panel ask'});
+  app.append(add('div',{className:'quiz'},add('section',{className:'panel learn'},add('h2',{textContent:'Learn it'}),add('p',{textContent:text}),add('button',{type:'button',textContent:'Read it to me',style:'margin-top:14px',onclick:()=>say(text)})),ask));
+  const draw=()=>{const z=quiz;
+    if(z.i>=z.qs.length){const n=z.res.filter(x=>x==='a').length,st=n===z.qs.length?3:n>=4?2:1;if(st>(stars[k]||0)){stars[k]=st;save('stars',stars)}
+      ask.replaceChildren(add('div',{className:'done'},starRow(st),add('h2',{textContent:st===3?'Perfect!':st===2?'Great job!':'You finished!'}),add('p',{textContent:`${n} of ${z.qs.length} right on the first try.`}),
+        add('div',{className:'row',style:'justify-content:center'},add('button',{type:'button',className:'big',textContent:'Play again',onclick:()=>{quiz=makeQuiz(k,src);draw()}}),l<5?add('button',{type:'button',className:'big',textContent:'Next lesson',onclick:()=>{quiz=null;go(`${up}-lesson-${l+1}`)}}):add('button',{type:'button',className:'big',textContent:'All lessons',onclick:()=>go(up)}))));if(!z.end){z.end=1;beep(523,659,784,1046)}return}
+    const q=z.qs[z.i],bar=add('div',{className:'bar'});bar.setAttribute('role','img');bar.setAttribute('aria-label',`Question ${z.i+1} of ${z.qs.length}`);z.qs.forEach((_,i)=>bar.append(add('i',{className:z.res[i]||(i===z.i?'c':'')})));
+    const msg=add('div',{className:'row msg',role:'status'}),opts=add('div',{className:'opts'});
+    q.o.forEach(o=>{const b=add('button',{type:'button',textContent:o,disabled:z.right||q.no.includes(o),className:z.right&&o===q.a?'yes':q.no.includes(o)?'no':''});b.onclick=()=>{if(o===q.a){z.right=true;z.res[z.i]=q.no.length?'b':'a';beep(660,880)}else{q.no.push(o);beep(220,180)}draw();($('#next')||$('.opts button:enabled'))?.focus({preventScroll:true})};opts.append(b)});
+    if(z.right)msg.append(add('span',{textContent:q.no.length?'You got it!':'Yes! That’s right.'}),add('button',{type:'button',id:'next',className:'big',textContent:z.i+1<z.qs.length?'Next':'See my stars',onclick:()=>{hush();z.i++;z.right=false;draw()}}));
+    else msg.append(q.no.length?'Not that one. Try again!':'',add('button',{type:'button',textContent:'Read it to me',onclick:()=>say(q.q+'. '+q.o.join(', or '))}));
+    ask.replaceChildren(bar,add('h2',{textContent:q.q}));if(q.pic)ask.insertAdjacentHTML('beforeend',q.pic);ask.append(opts,msg)};
+  draw()}
+
+/* ---------- drawing ---------- */
+const COLORS='#2b1d42 #ffffff #9aa3b5 #8a5638 #f6cf9b #e63946 #ff8a3d #ffd23f #7bd651 #1f9d55 #35c9d6 #3b82f6 #1e3a8a #8b5cf6 #ff7ac1 #ffc2dd'.split(' ');
+const blank=n=>({n,px:Array(n*n).fill('')});
+let art=load('draft',null)||blank(16),guide=null,undo=[],redo=[],color='#e63946',tool='Pencil',grid=true,mirror=false,own='#00b894';
+const snap=()=>({n:art.n,px:[...art.px]}), keep=()=>save('draft',art);
+const remember=s=>{undo.push(s||snap());if(undo.length>60)undo.shift();redo=[]};
+const isBlank=a=>a.px.every(p=>!p);
+const thumb=a=>{const c=cv(a.n,a.n),g=c.getContext('2d');a.px.forEach((p,i)=>{if(p){g.fillStyle=p;g.fillRect(i%a.n,i/a.n|0,1,1)}});return c};
+function trace(t){remember();const n=t.length>1?32:16,a=blank(n);guide={n,set:{}};const z=n===32?2:2,w=t.length*6*z-z,ox=(n-w)/2|0,oy=(n-7*z)/2|0;[...t].forEach((ch,i)=>{for(let y=0;y<7*z;y++)for(let x=0;x<5*z;x++)if(lit(ch,x/z|0,y/z|0))guide.set[(oy+y)*n+ox+i*6*z+x]=1});if(!isBlank(art))putAway();art=a;keep();beep(440,660);go('draw')}
+/* unfinished art goes to the shelf so starting something new never loses it */
+function putAway(){if(isBlank(art))return true;const s=JSON.stringify(art.px);if(shelf.some(a=>JSON.stringify(a.px)===s))return true;const next=[{id:Date.now(),...snap()},...shelf];if(next.length>30||!save('shelf',next))return false;shelf=next;return true}
+function drawScreen(){screen('Draw','','#ffe08a','#ffd23f');
+  const c=cv(960,960),g=c.getContext('2d');c.id='art';c.tabIndex=0;c.setAttribute('role','img');c.setAttribute('aria-label','Drawing canvas. Use the arrow keys to move and space to paint.');
+  let cur=null,last=null,before=null;
+  const btn=(t,f,id)=>add('button',{type:'button',textContent:t,onclick:f,id:id||'b-'+t.toLowerCase().replace(/ /g,'-')});
+  const paint=()=>{const n=art.n,z=960/n;g.fillStyle='#fff';g.fillRect(0,0,960,960);
+    if(guide?.n===n){g.fillStyle='#d9d2e6';for(const i in guide.set)g.fillRect(i%n*z,(i/n|0)*z,z,z)}
+    art.px.forEach((p,i)=>{if(p){g.fillStyle=p;g.fillRect(i%n*z,(i/n|0)*z,z,z)}});
+    if(grid){g.fillStyle='#2b1d4229';for(let i=1;i<n;i++){g.fillRect(i*z-1,0,2,960);g.fillRect(0,i*z-1,960,2)}}
+    if(mirror){g.fillStyle='#ff5a8a';g.fillRect(478,0,4,960)}
+    if(cur&&document.activeElement===c){g.strokeStyle='#ff2e63';g.lineWidth=6;g.strokeRect(cur[0]*z+3,cur[1]*z+3,z-6,z-6)}};
+  const fill=(x,y,k)=>{const n=art.n,from=art.px[y*n+x];if(from===k)return;const q=[[x,y]];while(q.length){const[a,b]=q.pop();if(a<0||b<0||a>=n||b>=n||art.px[b*n+a]!==from)continue;art.px[b*n+a]=k;q.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}};
+  const dot=(x,y)=>{const n=art.n;if(x<0||y<0||x>=n||y>=n)return;const k=tool==='Eraser'?'':color;art.px[y*n+x]=k;if(mirror)art.px[y*n+n-1-x]=k};
+  const line=(a,b)=>{const d=Math.max(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))||1;for(let i=0;i<=d;i++)dot(Math.round(a[0]+(b[0]-a[0])*i/d),Math.round(a[1]+(b[1]-a[1])*i/d))};
+  const at=e=>{const r=c.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*art.n),Math.floor((e.clientY-r.top)/r.height*art.n)]};
+  const use=p=>{if(tool==='Pick'){const k=art.px[p[1]*art.n+p[0]];if(k){color=k;tool='Pencil';beep(700)}sync();return false}
+    if(tool==='Fill'){const s=snap();fill(...p,color);if(mirror)fill(art.n-1-p[0],p[1],color);if(s.px.some((v,i)=>v!==art.px[i]))remember(s);done();beep(392,523);return false}return true};
+  const done=()=>{keep();paint();sync()};
+  c.onpointerdown=e=>{if(e.button||last)return;const p=at(e);cur=null;if(!use(p))return;try{c.setPointerCapture(e.pointerId)}catch{}before=snap();last=p;dot(...p);beep(500);paint()};
+  c.onpointermove=e=>{if(!last)return;for(const v of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const p=at(v);line(last,p);last=p}paint()};
+  c.onpointerup=c.onpointercancel=()=>{if(!last)return;last=null;if(before.px.some((v,i)=>v!==art.px[i]))remember(before);done()};
+  c.onblur=paint;
+  const step=(a,b)=>{if(last||!a.length)return;b.push(snap());art=a.pop();done();beep(350)};
+  const start=a=>{const ok=putAway();if(!ok){say2('Your shelf is full. Delete a picture first.');return false}remember();art=a;guide=null;done();list();return true};
+  const note=add('p',{role:'status',style:'min-height:1.5em;font-size:16px'}),say2=t=>note.textContent=t;
+  const tools=add('div',{className:'row'},...['Pencil','Eraser','Fill','Pick'].map(t=>btn(t,()=>{tool=t;sync()})));
+  const pots=add('div',{className:'colors'},...COLORS.map((k,i)=>{const b=btn('',()=>{color=k;if(tool!=='Fill')tool='Pencil';sync()},'c'+i);b.style.background=k;b.dataset.k=k;b.setAttribute('aria-label','Color '+['black','white','gray','brown','skin','red','orange','yellow','light green','green','sky blue','blue','navy','purple','pink','light pink'][i]);return b}));
+  const mix=add('input',{type:'color',id:'mix',value:own,oninput:e=>{color=own=e.target.value;if(tool!=='Fill')tool='Pencil';sync()}});
+  const sizes=add('div',{className:'row'},...[16,32,64].map((n,i)=>btn(['Big dots','Small','Tiny'][i],()=>{if(n===art.n)return;const o=art,a=blank(n),d=(n-o.n)/2;
+    const cut=o.px.some((p,j)=>{const x=j%o.n+d,y=(j/o.n|0)+d;return p&&(x<0||y<0||x>=n||y>=n)});if(cut)putAway();
+    remember();o.px.forEach((p,j)=>{const x=j%o.n+d,y=(j/o.n|0)+d;if(p&&x>=0&&y>=0&&x<n&&y<n)a.px[y*n+x]=p});art=a;guide=null;say2(cut?'The edges were trimmed. The whole picture is on your shelf.':'');done();list()},'s'+n)));
+  const more=add('div',{className:'row'},btn('Undo',()=>step(undo,redo)),btn('Redo',()=>step(redo,undo)),btn('Grid',()=>{grid=!grid;sync();paint()}),btn('Mirror',()=>{mirror=!mirror;sync();paint()}));
+  const files=add('div',{className:'row'},btn('Save',()=>{if(isBlank(art))return say2('Draw something first!');say2(putAway()?'Saved to your shelf below.':'Your shelf is full. Delete a picture first.');beep(523,784);list()}),btn('New',()=>{if(start(blank(art.n)))say2('Fresh page!')}));
+  const sync=()=>{for(const b of $$('button',tools))b.setAttribute('aria-pressed',b.textContent===tool);for(const b of $$('button',pots))b.setAttribute('aria-pressed',b.dataset.k===color);for(const b of $$('button',sizes))b.setAttribute('aria-pressed',b.id==='s'+art.n);
+    const[u,r,gr,mi]=$$('button',more);u.disabled=!undo.length;r.disabled=!redo.length;gr.setAttribute('aria-pressed',grid);mi.setAttribute('aria-pressed',mirror)};
+  const saved=add('div',{className:'shelf'}),list=()=>{saved.replaceChildren(...(shelf.length?shelf.map((a,i)=>{const open=btn('',()=>{if(start({n:a.n,px:[...a.px]})){say2('Picture opened.');scrollTo(0,0)}},'open'+a.id);open.className='paper';open.setAttribute('aria-label','Open saved picture '+(i+1));open.append(thumb(a));
+      const del=btn('Delete',()=>{if(del.textContent==='Delete'){del.textContent='Really?';return}shelf=shelf.filter(x=>x!==a);save('shelf',shelf);list()},'del'+a.id);del.onblur=()=>del.textContent='Delete';return add('div',{},open,del)}):[add('p',{textContent:'No pictures yet. Draw one and press Save.'})]))};
+  const starters=add('div',{className:'shelf'},...PICTURES.map((e,i)=>{const b=btn('',()=>{const n=32,k=pixels(e,28).getContext('2d').getImageData(0,0,28,28).data,a=blank(n);for(let y=0;y<28;y++)for(let x=0;x<28;x++){const j=(y*28+x)*4;if(k[j+3])a.px[(y+2)*n+x+2]='#'+[0,1,2].map(q=>k[j+q].toString(16).padStart(2,'0')).join('')}if(start(a)){say2('Now change it any way you like!');scrollTo(0,0)}},'pic'+i);b.className='paper';b.setAttribute('aria-label','Start with '+['cat','dog','fox','frog','lion','octopus','whale','unicorn','strawberry','donut','rainbow','rocket','tree','star','house','car'][i]);b.append(copy(pixels(e,28)));return b}));
+  app.append(add('div',{className:'draw'},add('div',{className:'panel easel'},c),add('div',{className:'panel tools'},tools,pots,add('label',{},mix,'Mix a color'),more,sizes,files,note)),
+    add('section',{className:'panel'},add('h2',{textContent:'My shelf',style:'margin-bottom:12px'}),saved),add('section',{className:'panel'},add('h2',{textContent:'Start with a picture',style:'margin-bottom:12px'}),starters));
+  onKey=e=>{const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&(k==='z'||k==='y')){e.preventDefault();return k==='y'||e.shiftKey?step(redo,undo):step(undo,redo)}
+    if(e.target!==c)return;const d={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k];
+    if(d){e.preventDefault();cur=cur?cur.map((v,i)=>Math.max(0,Math.min(art.n-1,v+d[i]))):[art.n/2,art.n/2];paint()}
+    else if(k===' '||k==='enter'){e.preventDefault();cur??=[art.n/2,art.n/2];if(use(cur)){remember();dot(...cur);done()}}};
+  paint();sync();list()}
+
+const hot=window.claude?.hot;
+const start=d=>{if(d?.quiz)quiz=d.quiz;if(d?.art)art=d.art;if(d?.guide)guide=d.guide;if(d?.letter!=null){letter=d.letter;number=d.number}route()};
+hot?.snapshot?.(()=>({quiz,art,guide,letter,number}));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
