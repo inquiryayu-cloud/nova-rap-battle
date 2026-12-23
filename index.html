@@ -30,6 +30,9 @@ body{height:100dvh;overflow:hidden}#pad{grid-template-columns:repeat(4,minmax(0,
 .card{flex:none;display:flex;align-items:center;gap:14px;text-align:left;font-size:26px}
 .picks{flex:none;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#ui .picks button{min-height:46px;padding:0;font-size:26px;background:#34373b}#ui .picks .on{outline:4px solid #ffe14d;outline-offset:-1px}
 #ui .scroll>label{flex:none;display:flex;align-items:center;gap:8px;text-align:left}#ui label span{width:64px}#ui .scroll>h2{flex:none;margin:8px 0 2px;font-size:19px;text-align:left}
+.welcome{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;font-size:20px;line-height:1.3}.welcome>*{flex:none!important}.welcome>:first-child{margin-top:auto!important}.welcome>:last-child{margin-bottom:auto}.welcome img{height:min(220px,32vh);object-fit:contain}#ui .welcome button{min-height:60px;font-size:24px}#ui .welcome .main{background:#ffe14d}#ui .welcome input{font-size:24px;text-align:center;padding:12px}
+@media(max-height:520px){.welcome{gap:8px}.welcome img{display:none}#ui .welcome button{min-height:50px}}
+.who{align-items:center;text-align:left;font-size:18px}.who span{flex:1;min-width:0;overflow-wrap:anywhere}#ui .who button{flex:none;font-size:17px;min-height:44px}
 </style><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap" rel="stylesheet"></head><body>
 <canvas id="c" width="1200" height="1280"></canvas>
 <div id="ui"></div>
@@ -179,7 +182,7 @@ function badge(w,edge,cy,h,sad){const foeSide=w==0||w==2,id=w==0?foe():w==2?foe2
  if(sad){x.fillStyle='#4ab8ff';const k=pic?h/104:1,X=pic?wide*.47:46;x.beginPath();x.moveTo(X,-40*k);x.quadraticCurveTo(X+15*k,-14*k,X,-12*k);x.quadraticCurveTo(X-15*k,-14*k,X,-40*k);x.fill()}x.restore()}
 function health(t){const m=500-hp*4,y=580;R(97,y-3,406,24,INK);R(100,y,400,18,'#ff3b4e');R(m,y,hp*4,18,'#5cf27a');const h=50+7*Math.max(0,1-(t/B%1+1)%1*3);
  if(duo){badge(2,m-54,y-2,36,hp>80);badge(3,m+(cust.hero?54:74),y-2,36,hp<20)}badge(0,m-3,y+8,h,hp>80);badge(1,m+3,y+8,h,hp<20)}
-const heroName=()=>HEROES[cust.hero].n;
+const heroName=()=>HEROES[cust.hero].n,myName=()=>player||heroName();
 function heroPic(h){const k=document.createElement('canvas');k.width=200;k.height=180;const old=x;x=k.getContext('2d');x.translate(100,172);x.scale(.72,.72);if(h)rig(HEROES[h],'idle',0,cust.looks[5+h]);else nova('idle',skullFit,0,1);x=old;return k.toDataURL()}
 function nova(k,fit,bob,own){if(cust.hero&&!own){rig(HEROES[cust.hero],k,bob,cust.looks[5+cust.hero]);return}const f=fit?(I2[k]?k:'left'):k,im=fit?I2[f]:I[f];if(im.width)sprite(im,f,fit?HEAD2:HEAD,fit?H2[f]:230,bob,cust.looks[5])}
 AR.forEach((a,i)=>{const b=document.createElement('button');b.innerHTML='<img src="'+ARROWS[i]+'" alt="'+DIR[i]+'" draggable="false" style="height:58px;pointer-events:none">';b.className='arrow';b.style.background='#fff2';b.onpointerdown=e=>{e.preventDefault();press()||hit(i)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>release(i);pad.appendChild(b)});
@@ -244,7 +247,7 @@ function team(t,p,punch,pk,fit,lunge){const w=state=='play'?turnNow(t):1,ids=[fo
  const you=p||w!=3||state!='play',want=[leftLast==0,leftLast==1,you];step=step.map((v,i)=>v+((want[i]?1:0)-v)*.16);const mix=(a,b,v)=>a+(b-a)*v,tag=(n,X,v,f)=>T(n,X,mix(524,551,v),mix(17,23,v),f);
  const left=i=>{const v=step[i],X=mix(76,punch&&i==leftLast?165:196,v)-(punchT>t&&i==leftLast?35:0),z=mix(.6,.8,v),hits=i==leftLast;shown=ids[i];shot=hits?sh:-9;x.save();x.translate(X,mix(488,515,v));x.scale(z,z);[voltz,gloop,boo,voltz,evil][ids[i]](0,0,sing(i*2),hits?punch:0);x.restore();shown=null;return()=>tag(EN[ids[i]],mix(76,188,v),v,SONGS[ids[i]].col)};
  const right=me=>{const v=me?step[2]:1-step[2],z=mix(.62,.84,v),bob=Math.abs(Math.sin(t/B*Math.PI+(me?0:1)))*7;x.save();x.translate(mix(532,410,v)+(me?(dodgeT>t?95:0)-lunge*150:0),mix(488,515,v));x.scale(z,z);if(me&&dodgeT>t)x.rotate(.35);if(state=='lose')x.rotate(me?1.4:.12);
-  if(me)nova(pk,fit,bob);else{const m=mateId(),d=sing(3),k=d==null?'idle':DIR[d];if(m)rig(HEROES[m],k,bob,cust.looks[5+m]);else nova(k,false,bob,1)}x.restore();return()=>tag(me?heroName()+' (you)':HEROES[mateId()].n,mix(530,410,v),v,me?'#ffe14d':'#7ff0ff')};
+  if(me)nova(pk,fit,bob);else{const m=mateId(),d=sing(3),k=d==null?'idle':DIR[d];if(m)rig(HEROES[m],k,bob,cust.looks[5+m]);else nova(k,false,bob,1)}x.restore();return()=>tag(me?player||heroName()+' (you)':HEROES[mateId()].n,mix(530,410,v),v,me?'#ffe14d':'#7ff0ff')};
  const back=1-leftLast,tags=[left(back),right(!you),left(leftLast),right(!!you)];shot=sh;tags.forEach(f=>f())}
 function draw(){requestAnimationFrame(draw);if(pv&&pv.isConnected)preview();const t=state=='play'?now():0;
  if(state=='play'){while(beat*B<t+.1&&t<endB()*B){const at=t0+beat*B;tone(beat%2?180:70,.18,beat%2?'triangle':'sine',.5,at);tone(song.bass[(beat/4|0)%4],.3,'sawtooth',.05,at);beat++}
@@ -257,7 +260,7 @@ function draw(){requestAnimationFrame(draw);if(pv&&pv.isConnected)preview();cons
  if(!duo)[voltz,gloop,boo,voltz,evil][foe()](punchT>t?105:150,505,botT>t?bot:null,punch);
  const socking=state=='play'&&punchT>t,lunge=socking?Math.min(1,(.6-punchT+t)/.15):0;const pk=socking?'punch':state=='play'&&poseT>t?pose:'idle',fit=skullFit&&foe()!=4;if(duo)team(t,p,punch,pk,fit,lunge);else {const bob=Math.abs(Math.sin(t/B*Math.PI))*7;x.save();x.translate(440+(dodgeT>t?90:0)-lunge*170,505);if(dodgeT>t)x.rotate(.35);if(state=='lose')x.rotate(1.4);nova(pk,fit,bob);x.restore()}
  if(state=='play'&&punchT>t){T('POW!',150,260,60,'#ffe14d')}
- if(!duo){T(song.e,150,545,30,song.col);T(heroName(),440,545,30,'#ffe14d')}
+ if(!duo){T(song.e,150,545,30,song.col);T(myName(),440,545,Math.min(30,330/myName().length),'#ffe14d')}
  if(state=='play'){spd+=((evOn(1)?SPD*.65:SPD)-spd)*.08;const RY=down?450:HY,V=down?-1:1;for(const l of new Set(Object.values(touch)))R(LX[l]-70,0,140,480,COL[l]+'30');for(let i=0;i<4;i++){ar(i,LX[i],RY,93,.35)}
   for(const n of notes){const y=RY+V*(n.t-t)*spd,X=LX[n.l];x.globalAlpha=n.me?1:n.w==3?.65:.4;
    if(n.len&&(!n.done||n.hold||!n.me&&t<n.t+n.len)){const a=down?Math.min(RY,y):Math.max(RY,y),e=Math.max(-10,Math.min(500,RY+V*(n.t+n.len-t)*spd));if((e-a)*V>0)R(X-13,Math.min(a,e),27,Math.abs(e-a),COL[n.l]+'bb')}
@@ -279,7 +282,7 @@ function draw(){requestAnimationFrame(draw);if(pv&&pv.isConnected)preview();cons
  else if(state=='settings'){R(30,70,540,500,'#000c');T('Settings',300,140,52,'#ffe14d');
   [['Ghost tap: '+(ghost?'ON':'OFF'),ghost?'#1f8a45':'#8c1538'],['Downscroll: '+(down?'ON':'OFF'),down?'#1f8a45':'#8c1538'],['Outfit: '+(skullFit?'SKULL':'CLASSIC'),'#4a3a8c'],['Touch input: '+(touchOn?'ON':'OFF'),touchOn?'#1f8a45':'#8c1538']].forEach((v,i)=>{R(70,165+i*80,460,72,v[1]);T(v[0],300,213+i*80,36)});
   R(180,490,240,62,'#444');T('Back',300,533,36)}
- else{R(40,170,520,270,'#000b');T('Best combo: '+best,300,378,28);T('Title: '+(best>=40?'FNC Legend':best>=30?'Superstar':best>=15?'Pro':best>=5?'Rising Star':'Beginner'),300,418,34,'#38d6ff');T(state=='win'?duo?'Your team wins!':heroName()+' wins!':'You died!',300,235,62,'#ffe14d');T(state=='win'?'Score '+score:loseWhy,300,285,28);T('Tap here to play again',300,335,30,'#5cf27a')}}
+ else{R(40,170,520,270,'#000b');T('Best combo: '+best,300,378,28);T('Title: '+(best>=40?'FNC Legend':best>=30?'Superstar':best>=15?'Pro':best>=5?'Rising Star':'Beginner'),300,418,34,'#38d6ff');T(state=='win'?duo?'Your team wins!':myName()+' wins!':'You died!',300,235,duo||state!='win'?62:Math.min(62,750/(myName().length+6)),'#ffe14d');T(state=='win'?'Score '+score:loseWhy,300,285,28);T('Tap here to play again',300,335,30,'#5cf27a')}}
 const EN=['Voltz','Gloop','Count Boo','Mega Voltz','Skull Nova'],LV=['Easy','Medium','Hard','Insane'];
 let testing=0,picking=0,d,who=0,hold=0,start0=null,mine=[];try{mine=JSON.parse(localStorage.mine)||[]}catch(e){}
 function save(){try{localStorage.mine=JSON.stringify(mine);return true}catch(e){return false}}
@@ -290,7 +293,22 @@ function duoPage(at){page('2v2 battle');duo=true;const box=el('div');box.classNa
  const grid=(t,list,on,fn)=>{el('h2',t,null,box);const g=el('div',null,null,box);g.className='picks heroes';list.forEach(([v,n,pic])=>{const b=el('button',null,()=>{fn(v);saveLook();duoPage(box.scrollTop)},g),i=el('img',null,null,b);i.src=pic(v);i.alt='';b.append(n);if(v==on)b.classList.add('on')})};
  grid('Your bot teammate',HEROES.map((h,i)=>[i,h.n,heroPic]).filter(h=>h[0]!=cust.hero),mateId(),v=>cust.mate=v);grid('Enemy 2 (enemy 1 comes with the song)',EN.map((n,i)=>[i,n,foePic]),cust.foe2,v=>cust.foe2=v);
  const bar=el('div');bar.className='row';el('button','Back',home,bar);const go=el('button','Pick a song',()=>songs(),bar);go.style.background='#ffe14d';box.scrollTop=at||0}
-function home(){duo=false;page('Nova rap battle');el('button','Play songs',()=>songs());el('button','2v2 battle',()=>duoPage());el('button','Song creator',()=>{d={name:'My song',artist:'',cover:COVERS[Math.random()*COVERS.length|0],emoji:EMOJI[Math.random()*EMOJI.length|0],notes:[],rows:64,enemy:0,bpm:120,id:Date.now()};start0=null;coverPage()});el('button','My creations',creations);el('button','Players’ songs',()=>playersPage());el('button','Customize',()=>customize());el('button','Settings',()=>{ui.style.display='none';menu();state='settings'})}
+// Welcome page and username. The name lives only on this device; no name means guest
+let player='';try{player=cleanName(localStorage.player||'')}catch(e){}
+function cleanName(v){return Array.from(v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g,'').replace(/\s+/g,' ').trim()).slice(0,12).join('').trim()}
+function setName(v){player=v;try{localStorage.player=v}catch(e){}}
+function welcome(){duo=false;page();const box=el('div');box.className='welcome';el('h1','Welcome to Nova rap battle!',null,box);
+ const i=el('img',null,null,box),show=()=>i.src=heroPic(cust.hero);i.alt=heroName();show();if(document.readyState!='complete')addEventListener('load',show,{once:true});
+ el('div',player?'Good to see you again, '+player+'!':'Hit the arrows, dodge the punches and win the battle.',null,box);
+ if(player){el('button','Play as '+player,home,box).className='main';el('button','Change username',()=>namePage(welcome),box)}
+ // guest is only for this visit, so a saved username is still there next time
+ const g=el('button','Play as guest',()=>{player='';home()},box);if(!player){g.className='main';el('button','Make a username',()=>namePage(welcome),box)}}
+function namePage(back){page();const box=el('form');box.className='welcome';box.noValidate=true;el('h1',player?'Change your username':'Make a username',null,box);
+ const q=el('input',null,null,box);q.value=player;q.maxLength=12;q.placeholder='Your username';q.ariaLabel='Username';q.autocomplete='off';q.spellcheck=false;
+ const tip='Up to 12 characters. It’s saved on this device.',m=el('div',tip,null,box);m.setAttribute('role','status');
+ const ok=el('button','Save and play',null,box);ok.className='main';el('button','Back',back,box).type='button';
+ q.oninput=()=>{if(m.textContent!=tip)m.textContent=tip};box.onsubmit=e=>{e.preventDefault();const v=cleanName(q.value);if(!v){m.textContent='Type a username first.';q.focus();return}setName(v);home()};q.focus()}
+function home(){duo=false;page('Nova rap battle');const who=el('div');who.className='row who';el('span',player?'Playing as '+player:'Playing as guest',null,who);el('button',player?'Change username':'Make a username',()=>namePage(home),who);el('button','Play songs',()=>songs());el('button','2v2 battle',()=>duoPage());el('button','Song creator',()=>{d={name:'My song',artist:'',cover:COVERS[Math.random()*COVERS.length|0],emoji:EMOJI[Math.random()*EMOJI.length|0],notes:[],rows:64,enemy:0,bpm:120,id:Date.now()};start0=null;coverPage()});el('button','My creations',creations);el('button','Players’ songs',()=>playersPage());el('button','Customize',()=>customize());el('button','Settings',()=>{ui.style.display='none';menu();state='settings'})}
 // Covers. Songs saved before covers existed have no artist, cover or emoji, so they get the defaults here.
 const COVERS=['#ff3b4e','#ff8a2b','#ffe14d','#5cf27a','#1d9c92','#38d6ff','#3f6bff','#c86bff','#ff6fb5','#8a5a3c','#f4f4f4','#17131f'],EMOJI=['🎵','🎤','🎸','🥁','🎹','🎧','🔥','⚡','⭐','🌈','🌙','❄️','🤖','👻','💀','👽','🐱','🐶','🦖','🐸','🍕','🍩','⚽','🚀'];
 function art(c,par,big){const n=el('div',c.emoji||'🎵',null,par);n.className='cover'+(big?' big':'');n.style.background=c.cover||'#38d6ff';return n}
@@ -390,6 +408,6 @@ function creations(){page('My creations');const box=el('div');box.className='scr
   el('button','Play',()=>play(c,0),row);el('button','Edit',()=>{d=JSON.parse(JSON.stringify(c));start0=null;editor()},row);el('button','Share',()=>share([c],'Share song'),row);
   let sure=0;const del=el('button','Delete',()=>{if(sure++){mine.splice(i,1);save();creations()}else del.textContent='Tap again'},row)});
  const bar=el('div');bar.className='row';el('button','Back',home,bar);if(mine.length>1)el('button','Share all',()=>share(mine,'Share all songs'),bar)}
-home();
+welcome();
 draw();
 </script></body></html>
