@@ -42,14 +42,14 @@ function bakeReflections(){ // photograph the island once from the city streets,
   const pm=new THREE.PMREMGenerator(renderer),old=worldEnv;scene.environment=studioEnv;worldEnv=pm.fromScene(scene,.012,.5,2600);scene.environment=worldEnv.texture;if(old)old.dispose();pm.dispose();
   scene.position.copy(p);scene.updateMatrixWorld(true);hide.forEach((o,i)=>o.visible=vis[i]);}
 const setEnv=()=>{envI=save.night?1.1:1;scene.traverse(o=>{if(o.material&&o.material.isMeshStandardMaterial)o.material.envMapIntensity=envI*(o.material===world.seaMat?.8:o.material.metalness>.2?1:.6);});};
-// showroom: polished concrete, dark walls, ceiling light bars
+// showroom: polished concrete, dark walls
 const studio=new THREE.Scene();studio.environment=scene.environment;studio.background=new THREE.Color('#15181a');
 { const conc=texCanvas(512,512,(x,w)=>{x.fillStyle='#6d6f70';x.fillRect(0,0,w,w);const q=rng(4);for(let i=0;i<5000;i++){const v=q()*255|0;x.fillStyle=`rgba(${v},${v},${v},${q()*.07})`;const r=1+q()*q()*26;x.beginPath();x.arc(q()*w,q()*w,r,0,7);x.fill();}x.strokeStyle='rgba(20,20,20,.55)';x.lineWidth=2;x.strokeRect(0,0,w,w);});conc.repeat.set(9,9);
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(44,44).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:conc,roughness:.34,metalness:.05,envMapIntensity:.4}));fl.receiveShadow=true;studio.add(fl);
-  const wall=new THREE.MeshStandardMaterial({color:'#7b8084',roughness:.9,envMapIntensity:.35}),dark=new THREE.MeshStandardMaterial({color:'#1f2224',roughness:.7,envMapIntensity:.3}),glow=new THREE.MeshBasicMaterial({color:'#f6f8ff'}),red=new THREE.MeshStandardMaterial({color:'#b3261e',roughness:.45,metalness:.3,envMapIntensity:.4});
+  const wall=new THREE.MeshStandardMaterial({color:'#4d5255',roughness:.9,envMapIntensity:.35}),dark=new THREE.MeshStandardMaterial({color:'#1f2224',roughness:.7,envMapIntensity:.3}),red=new THREE.MeshStandardMaterial({color:'#b3261e',roughness:.45,metalness:.3,envMapIntensity:.4});
   const bx=(w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);studio.add(o);};
   bx(44,9,.4,0,4.5,-9,wall);for(const s of[-1,1])bx(.4,9,44,s*15,4.5,0,wall);
-  for(let i=-3;i<=3;i++){bx(.3,9,.3,i*4.4+2.2,4.5,-8.7,dark);bx(3.4,.06,.06,i*4.4,1.75,-8.7,glow);}
+  for(let i=-3;i<=3;i++){bx(.3,9,.3,i*4.4+2.2,4.5,-8.7,dark);}
   for(const x of[-7,7]){bx(3,1.05,.8,x,.55,-8,red);for(let k=0;k<4;k++)bx(2.8,.02,.05,x,.25+k*.23,-7.58,dark);bx(3.05,.06,.85,x,1.1,-8,dark);}
   for(let k=0;k<4;k++)for(let q=0;q<3;q++){const t=new THREE.Mesh(new THREE.TorusGeometry(.27,.1,10,24),dark);t.rotation.x=Math.PI/2;t.position.set(-2.4+q*.85,.11+k*.21,-8);studio.add(t);}
   const tt=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.25,.16,72),new THREE.MeshStandardMaterial({color:'#26292b',roughness:.32,metalness:.5,envMapIntensity:.5}));tt.position.y=.08;tt.receiveShadow=true;studio.add(tt);
