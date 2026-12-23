@@ -10,10 +10,13 @@ const save=(()=>{
   try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&typeof s==='object')Object.assign(d,s);}catch(e){}
   if(!d.cars.pebble)d.cars.pebble={up:{},look:defaultLook(CARS[0])};
   if(!d.cars[d.cur])d.cur='pebble';
+  // one time only: saves that raced before prizes went up are topped up to 2,000
+  if(!d.toppedUp){if(d.races>0)d.bucks=Math.max(d.bucks,2000);d.toppedUp=true;}
   if(!['easy','medium','hard'].includes(d.diff))d.diff='easy';
   return d;
 })();
 const persist=()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}};
+if(save.races)persist();
 const isNew=()=>!save.tut&&!save.races;
 function statsOf(car,up={}){const e=up.engine||0,t=up.tires||0,s=up.steer||0,n=up.nitro||0;
   return{hp:Math.round(car.hp*(1+.1*e)),top:car.top*(1+.03*e),acc:car.acc*(1+.07*e),grip:car.grip*(1+.05*t),steer:1+.08*s,nitro:1+.3*n};}
