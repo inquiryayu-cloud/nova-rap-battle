@@ -6,10 +6,11 @@ const PRIZE=1000, SAVE_KEY='driftbay.v1', KMH=5.2; // m/s to the number on the d
 
 // ---------- save ----------
 const save=(()=>{
-  const d={bucks:0,cur:'pebble',cars:{},parts:{},cans:[],tut:false,losses:0,wins:0,races:0,best:{},bestDrift:0,muted:false,night:false};
+  const d={bucks:0,cur:'pebble',cars:{},parts:{},cans:[],tut:false,losses:0,diff:'easy',wins:0,races:0,best:{},bestDrift:0,muted:false,night:false};
   try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&typeof s==='object')Object.assign(d,s);}catch(e){}
   if(!d.cars.pebble)d.cars.pebble={up:{},look:defaultLook(CARS[0])};
   if(!d.cars[d.cur])d.cur='pebble';
+  if(!['easy','medium','hard'].includes(d.diff))d.diff='easy';
   return d;
 })();
 const persist=()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}};
@@ -157,7 +158,7 @@ function tickTraffic(dt){
 // ---------- driving ----------
 function driveStep(dt,inp){
   const c=P,sn=Math.sin(c.th),cs=Math.cos(c.th);let vf=c.vx*sn+c.vz*cs,vl=-c.vx*cs+c.vz*sn;const sp0=Math.hypot(vf,vl);
-  c.road=onTarmac(c.x,c.z);const top=ST.top*(c.road?1:.62),grip=ST.grip*(c.road?1:.72);
+  c.road=onTarmac(c.x,c.z);const top=ST.top*(c.road?1:.74),grip=ST.grip*(c.road?1:.72);
   c.steer+=(inp.steer-c.steer)*Math.min(1,dt*9);
   c.boost=!!(inp.nitro&&c.nitro>0&&vf>1&&!inp.brake);if(c.boost){c.nitro=Math.max(0,c.nitro-dt/(2.2*ST.nitro));if(!c.nitro)c.boost=false;}
   const T=top*(c.boost?1.22:1),A=ST.acc*(c.boost?1.9:1);
@@ -182,7 +183,7 @@ function driveStep(dt,inp){
   // other cars: two circles each
   for(const o of others){ if(o.solid===false||Math.abs(o.x-c.x)>6||Math.abs(o.z-c.z)>6)continue;
     for(const a of[1.15,-1.15])for(const b of[1.15,-1.15]){const dx=c.x+Math.sin(c.th)*a-o.x-Math.sin(o.th)*b,dz=c.z+Math.cos(c.th)*a-o.z-Math.cos(o.th)*b,d=Math.hypot(dx,dz);if(d<1.9&&d>.01){const nx=dx/d,nz=dz/d,m=1.9-d;c.x+=nx*m*.7;c.z+=nz*m*.7;
-      const ovx=Math.sin(o.th)*o.v,ovz=Math.cos(o.th)*o.v,vn=(c.vx-ovx)*nx+(c.vz-ovz)*nz;if(vn<0){c.vx-=nx*vn*.75;c.vz-=nz*vn*.75;o.v=Math.max(0,o.v+(nx*Math.sin(o.th)+nz*Math.cos(o.th))*vn*.5);if(o.push!==undefined)o.push+=(-nx*-Math.cos(o.th)-nz*Math.sin(o.th))*Math.min(4,-vn)*.35;if(vn<-3)bump(-vn);}}}}
+      const ovx=Math.sin(o.th)*o.v,ovz=Math.cos(o.th)*o.v,vn=(c.vx-ovx)*nx+(c.vz-ovz)*nz;if(vn<0){const soft=G.race&&G.race.D.yield?.35:.75;c.vx-=nx*vn*soft;c.vz-=nz*vn*soft;o.v=Math.max(0,o.v+(nx*Math.sin(o.th)+nz*Math.cos(o.th))*vn*.5);if(o.push!==undefined)o.push+=(-nx*-Math.cos(o.th)-nz*Math.sin(o.th))*Math.min(4,-vn)*.35;if(vn<-3)bump(-vn);}}}}
   for(const k of cones){if(k.v)continue;if(Math.hypot(k.x-c.x,k.z-c.z)<1.7&&sp0>2){k.v=[c.vx*.9+(Math.random()-.5)*4,3+sp0*.16,c.vz*.9+(Math.random()-.5)*4];k.t=0;audio.beep(180,.08,'square',.12);}}
   if(height(c.x,c.z)<SEA+.35){toast('Splash! Back to the road.');resetCar();return;}
   // drift score fills nitro
@@ -220,6 +221,8 @@ function walkStep(dt,inp){
 }
 
 // ---------- races ----------
+// ease: how much slower bots drive. wait: how far they back off when you fall behind. chase: how hard they push when you lead.
+const DIFF={easy:{name:'Easy',ease:.37,wait:.5,chase:-.05,yield:true},medium:{name:'Medium',ease:.2,wait:.3,chase:0,yield:true},hard:{name:'Hard',ease:.05,wait:.07,chase:.06}};
 const BOTS=['Moss','Juno','Tully','Pike','Wren','Dash','Oslo','Kit','Bram','Sable'];
 // Fastest sensible speed at each metre of the circuit: corner limit, then braking and acceleration passes.
 function speedPlan(R,top,acc,lat){const v=new Float32Array(R.N);for(let i=0;i<R.N;i++){let k=0;for(let j=-3;j<4;j++)k+=Math.abs(R.k[R.at(i+j)])/7;v[i]=Math.min(top,Math.sqrt(lat/Math.max(k,.0004)));}
@@ -228,8 +231,8 @@ const grid=i=>[-9-Math.floor(i/2)*9-(i%2)*4,i%2?3:-3];
 function startRace(R){
   endRace();const car=carById(save.cur),tier=CARS.indexOf(car),r=rng(Date.now()&0xffff),names=[...BOTS].sort(()=>r()-.5);
   // rivals are matched to the car you brought, before upgrades, so upgrades are a real edge
-  const ease=.06-.006*tier+Math.min(.1,.025*save.losses); // each loss in a row makes the next grid a little kinder
-  const plan=speedPlan(R,car.top*.965,car.acc,17.5*car.grip), race=G.race={R,plan,bots:[],t:-3.6,s:0,ps:0,beep:4,L:R.len*R.laps,wrong:0};
+  const D=DIFF[save.diff],ease=D.ease+Math.min(.12,.04*save.losses); // each loss in a row makes the next grid a little kinder
+  const plan=speedPlan(R,car.top*.965,car.acc,17.5*car.grip), race=G.race={R,plan,D,bots:[],t:-3.6,s:0,ps:0,beep:4,L:R.len*R.laps,wrong:0};
   for(let i=0;i<5;i++){const cb=CARS[clamp(tier+Math.floor(r()*3)-1,0,CARS.length-1)],m=buildCar(cb,randLook(cb,r));scene.add(m);const[s,off]=grid(i);
     const b={mesh:m,name:names[i],s,off,base:off,push:0,v:0,skill:[.985,.965,.945,.925,.9][i]-ease+(r()-.5)*.015,x:0,z:0,th:0,solid:true,react:.15+r()*.4,wob:r()*9};race.bots.push(b);others.push(b);botPlace(b,0);}
   setEnv();const[s,off]=grid(5),p=roadPoint(R,s,off);if(!G.inCar)getIn();warp(p.x,p.z,p.h);race.s=s;race.idx=Math.round(s/R.ds);P.nitro=.5;chev.visible=true;PLACES.forEach(q=>q.mesh.visible=false);closeScreen();
@@ -241,12 +244,13 @@ function raceStep(dt){ const r=G.race,R=r.R;const before=r.t;r.t+=dt;
   if(r.t<0)return;
   // player progress: only counts when moving along the circuit, so corners can't be cut
   let bi=r.idx,bd=1e9;for(let d=-8;d<=10;d++){const a=R.at(r.idx+d),q=Math.hypot(R.x[a]-P.x,R.z[a]-P.z);if(q<bd){bd=q;bi=r.idx+d;}}
-  r.off=bd;if(bd<HALF+13){const a=R.at(bi);r.wrong=(P.vx*R.tx[a]+P.vz*R.tz[a])<-4?r.wrong+dt:0;r.idx=bi;r.s=bi*R.ds;r.ps=r.s;r.lost=0;}else r.lost=(r.lost||0)+dt;
+  r.off=bd;if(bd<HALF+13){const a=R.at(bi);r.wrong=(P.vx*R.tx[a]+P.vz*R.tz[a])<-4?r.wrong+dt:0;r.idx=bi;r.s=bi*R.ds;r.ps=r.s;r.lost=0;}else{r.lost=(r.lost||0)+dt;if(r.lost>3){r.lost=0;resetCar();toast('Back on track');}}
   if(r.lost>1.2&&G.t%2<dt*1.5)toast('Off the circuit. Use Back to track.');else if(r.wrong>1&&G.t%2<dt*1.5)toast('Wrong way! Follow the arrows.');
-  for(const b of r.bots){ if(r.t<b.react)continue;const i=R.at(Math.floor(b.s/R.ds)),gap=r.s-b.s,rub=1+clamp(gap/500,-.07,.06),want=r.plan[i]*b.skill*rub;
+  for(const b of r.bots){ if(r.t<b.react)continue;const i=R.at(Math.floor(b.s/R.ds)),gap=r.s-b.s,rub=1+(gap<0?Math.max(gap/160,-r.D.wait):Math.min(1,gap/40)*r.D.chase),want=r.plan[i]*b.skill*rub;
     b.v+=clamp(want-b.v,-19*dt,carById(save.cur).acc*1.02*dt*Math.max(.12,1-(b.v/(carById(save.cur).top*1.05))**2));
     let to=b.base*.55+Math.sin(b.s/70+b.wob)*1.4-clamp(R.k[R.at(i+8)]*70,-2.5,2.5);
     for(const o of[...r.bots,null]){if(o===b)continue;const os=o?o.s:r.s,oo=o?o.off:(P.x-R.x[i])*-R.tz[i]+(P.z-R.z[i])*R.tx[i],ds=os-b.s;if(ds>-3&&ds<11&&Math.abs(oo-b.off)<2.5){to=b.off+(b.off>=oo?3:-3);if(ds>0&&ds<6)b.v=Math.min(b.v,Math.max(4,(o?o.v:Math.max(0,P.v))+1));}}
+    if(r.D.yield&&gap<0&&gap>-22){const po=(P.x-R.x[i])*-R.tz[i]+(P.z-R.z[i])*R.tx[i];to=po>0?-4.6:4.6;} // pull over and let the player by
     b.push*=Math.exp(-3*dt);b.off=clamp(b.off+clamp((to-b.off)*1.2,-4,4)*dt+b.push*dt,-HALF+1.3,HALF-1.3);b.s+=b.v*dt;if(b.s>=r.L&&!b.fin)b.fin=r.t;botPlace(b,dt);
     const lat=Math.abs(R.k[i])*b.v*b.v;if(lat>9&&Math.random()<dt*16)puff(b.x-Math.sin(b.th)*1.3,b.mesh.position.y+.25,b.z-Math.cos(b.th)*1.3,0,0);skid(b,Math.abs(b.da)>.22&&b.v>10); }
   r.pos=1+r.bots.filter(b=>b.s>r.s||b.fin).length;
@@ -305,7 +309,7 @@ function openPause(){G.mode='pause';clearKeys();screen(`<div class="shade"><div 
   <button data-act="night">Switch to ${save.night?'day':'night'}</button><button data-act="mute">Sound: ${save.muted?'off':'on'}</button></div>
   <div class="keys">${[['W A S D','Drive or walk'],['Space','Drift, or jump on foot'],['Shift','Nitro, or run on foot'],['F','Get in or out'],['E','Garage and races'],['R','Reset the car'],['M','Map'],['N','Day or night']].map(([k,t])=>`<kbd>${k}</kbd><span>${t}</span>`).join('')}</div></div></div>`);}
 function openRace(R){G.mode='prompt';clearKeys();P.vx=P.vz=P.v=0;const c=carById(save.cur);screen(`<div class="shade"><div class="card"><h2>${R.name}</h2><p>${R.desc}</p><div class="facts"><div><span>Distance</span><b>${(R.len*R.laps/1000).toFixed(1)} km</b></div><div><span>Laps</span><b>${R.laps}</b></div><div><span>Rivals</span><b>5 bots</b></div><div><span>Your best</span><b>${save.best[R.id]?time2(save.best[R.id]):'None yet'}</b></div></div>
-  <p class="win" style="margin-top:18px"><i class="coin"></i>${fmt(PRIZE)} for first place</p><p>You're driving the ${c.name}. Rivals are matched to your car.</p><div class="row"><button class="go" data-act="race" data-id="${R.id}">Start race</button><button data-act="resume">Not now</button></div></div></div>`);}
+  <p class="win" style="margin-top:18px"><i class="coin"></i>${fmt(PRIZE)} for first place</p><p>You're driving the ${c.name}. Rivals are matched to your car.</p><h3 style="margin:16px 0 8px">Bot difficulty</h3><div class="opts">${Object.entries(DIFF).map(([k,d])=>`<button class="${save.diff===k?'sel':''}" aria-pressed="${save.diff===k}" data-act="diff" data-v="${k}" data-id="${R.id}">${d.name}</button>`).join('')}</div><div class="row"><button class="go" data-act="race" data-id="${R.id}">Start race</button><button data-act="resume">Not now</button></div></div></div>`);}
 function openMap(){ if(G.race){toast('No map during a race. Follow the arrows.');return;}G.mode='map';clearKeys();const at=(x,z)=>`left:${(x+MAP/2)/MAP*100}%;top:${(z+MAP/2)/MAP*100}%`,q=G.inCar?P:H;
   screen(`<div class="shade"><div class="card mapcard"><div class="mapbox"><span id="mapHere"></span>${PLACES.map((p,i)=>`<button class="pin ${p.type}" style="${at(p.x,p.z)}" data-act="travel" data-id="${p.id}" aria-label="Travel to ${p.name}">${p.type==='garage'?'G':i}</button>`).join('')}<i class="pin you" style="${at(q.x,q.z)}" title="You"></i></div>
   <div class="places"><h2>Island map</h2>${PLACES.map((p,i)=>`<div><div><h3>${p.type==='garage'?'G':i}. ${p.name}</h3><p>${p.type==='garage'?'Buy cars, upgrade and customise.':p.R.desc}</p></div><div class="row"><button data-act="travel" data-id="${p.id}">Travel</button><button data-act="way" data-id="${p.id}">${G.way===p?'Clear pin':'Set pin'}</button></div></div>`).join('')}<div class="row"><button class="go" data-act="resume">Close map</button></div></div></div></div>`);
@@ -341,6 +345,7 @@ function noMoney(n){const f=document.querySelector('#garage footer');audio.beep(
 const ACT={
   play(){if(!save.tut&&isNew()){save.tut=true;persist();}closeScreen();}, resume:closeScreen, pause:openPause, map(){if(G.mode==='pause'||G.mode==='play')openMap();}, tutorial:beginTut, skipTut(){endTut();setWay(null);toast('Tutorial skipped. Replay it any time from the menu.');},
   night(){toggleNight();openPause();}, mute(){save.muted=!save.muted;persist();if(audio.master)audio.master.gain.value=save.muted?0:.5;openPause();},
+  diff(d){save.diff=d.v;persist();openRace(roadById(d.id));},
   race(d){startRace(roadById(d.id));if(G.way&&G.way.R===G.race.R)setWay(null);}, again(){startRace(G.race.R);}, restart(){startRace(G.race.R);}, leave(){const R=G.race.R;endRace();closeScreen();const p=roadPoint(R,12,3);warp(p.x,p.z,p.h);}, toGarage(){endRace();travel(GARAGE);openGarage();},
   travel(d){travel(PLACES.find(p=>p.id===d.id));}, way(d){const p=PLACES.find(p=>p.id===d.id);setWay(G.way===p?null:p);closeScreen();},
   tab(d){GR.tab=d.id;drawGarage();}, pick(d){GR.sel=d.id;drawGarage(true);}, poor(d){noMoney(+d.n);},
