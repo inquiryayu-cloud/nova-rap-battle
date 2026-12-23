@@ -1,6 +1,6 @@
 # nova-rap-battle
 
-## Drift Bay
+## DriftTown
 
 A 3D free-roam drift racing game in [`drift/`](drift/). Open `drift/index.html` in a browser; there is no build step.
 

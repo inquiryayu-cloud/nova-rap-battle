@@ -2,7 +2,8 @@
 'use strict';
 const $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const SAVE_KEY='driftbay.v1', KMH=5.2; // m/s to the number on the dash
+const SAVE_KEY='driftbay.v1', // the game's first name; changing it would wipe players' saves
+   KMH=5.2; // m/s to the number on the dash
 
 // ---------- save ----------
 const save=(()=>{
@@ -325,7 +326,7 @@ function tickPrompts(){const l=[];if(!G.race){const q=G.inCar?P:H;
 // ---------- screens ----------
 function screen(html){$('screen').innerHTML=html;$('hud').hidden=['title','garage'].includes(G.mode)||!!html&&G.mode!=='results';}
 function closeScreen(){ if(G.mode==='garage'){leaveGarage();}G.mode='play';clearKeys();screen('');}
-function openTitle(){G.mode='title';screen(`<div class="title"><div><h1>Drift<br>Bay</h1><p>Race bots for Drift Bucks, build your dream car, and explore the island on wheels or on foot.</p></div><div class="row">${isNew()?'<button class="go" data-act="tutorial">Start with the tutorial</button><button data-act="play">Skip to free roam</button>':'<button class="go" data-act="play">Continue</button><button data-act="tutorial">Replay tutorial</button>'}</div></div>`);}
+function openTitle(){G.mode='title';screen(`<div class="title"><div><h1>Drift<br>Town</h1><p>Race bots for Drift Bucks, build your dream car, and explore the island on wheels or on foot.</p></div><div class="row">${isNew()?'<button class="go" data-act="tutorial">Start with the tutorial</button><button data-act="play">Skip to free roam</button>':'<button class="go" data-act="play">Continue</button><button data-act="tutorial">Replay tutorial</button>'}</div></div>`);}
 function openPause(){G.mode='pause';clearKeys();screen(`<div class="shade"><div class="card menu"><h2>Paused</h2><p>${save.wins} ${save.wins===1?'win':'wins'} from ${save.races} ${save.races===1?'race':'races'}. Best drift ${fmt(save.bestDrift)}. Spray cans ${save.cans.length} of ${CANS.length}.</p>
   <div class="col"><button class="go" data-act="resume">Resume</button>${G.race?'<button data-act="restart">Restart race</button><button data-act="leave">Leave race</button>':'<button data-act="map">Map and fast travel</button><button data-act="tutorial">Replay tutorial</button>'}
   <button data-act="night">Switch to ${save.night?'day':'night'}</button><button data-act="fast">Graphics: ${save.fast?'fastest':'automatic'}</button><button data-act="mute">Sound: ${save.muted?'off':'on'}</button></div>
