@@ -30,6 +30,7 @@ button.link{background:none;border:0;padding:4px 0;min-height:32px;font-size:15p
 #raceHud .pos{background:var(--red);display:flex;align-items:baseline;gap:6px}#raceHud .pos b{font-size:42px}
 #dash{position:absolute;right:20px;bottom:18px;text-align:right;width:210px;text-shadow:0 2px 6px #0008}
 .speed b{font-size:80px;font-weight:800;line-height:.85;font-variant-numeric:tabular-nums}.speed span{font-size:18px;margin-left:6px}
+.speed em{font:800 30px/1 "Saira Condensed",sans-serif;border:2px solid #fff;border-radius:6px;padding:2px 9px;margin-right:10px;vertical-align:12px}.touch .speed em{font-size:20px;vertical-align:6px;padding:1px 6px;margin-right:6px}
 .nos{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px}.nos .meter{flex:1}
 .meter{height:12px;background:#0b3b40cc;border-radius:6px;overflow:hidden;border:2px solid var(--cream)}
 .meter i{display:block;height:100%;width:0;background:var(--sun)}
