@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const PRIZE=1000, SAVE_KEY='driftbay.v1', KMH=5.2; // m/s to the number on the dash
+const SAVE_KEY='driftbay.v1', KMH=5.2; // m/s to the number on the dash
 
 // ---------- save ----------
 const save=(()=>{
@@ -221,8 +221,8 @@ function walkStep(dt,inp){
 }
 
 // ---------- races ----------
-// ease: how much slower bots drive. wait: how far they back off when you fall behind. chase: how hard they push when you lead.
-const DIFF={easy:{name:'Easy',ease:.37,wait:.5,chase:-.05,yield:true},medium:{name:'Medium',ease:.2,wait:.3,chase:0,yield:true},hard:{name:'Hard',ease:.05,wait:.07,chase:.06}};
+// prize: Drift Bucks for first place. ease: how much slower bots drive. wait: how far they back off when you fall behind. chase: how hard they push when you lead.
+const DIFF={easy:{name:'Easy',prize:1000,ease:.37,wait:.5,chase:-.05,yield:true},medium:{name:'Medium',prize:2000,ease:.2,wait:.3,chase:0,yield:true},hard:{name:'Hard',prize:3000,ease:.05,wait:.07,chase:.06}};
 const BOTS=['Moss','Juno','Tully','Pike','Wren','Dash','Oslo','Kit','Bram','Sable'];
 // Fastest sensible speed at each metre of the circuit: corner limit, then braking and acceleration passes.
 function speedPlan(R,top,acc,lat){const v=new Float32Array(R.N);for(let i=0;i<R.N;i++){let k=0;for(let j=-3;j<4;j++)k+=Math.abs(R.k[R.at(i+j)])/7;v[i]=Math.min(top,Math.sqrt(lat/Math.max(k,.0004)));}
@@ -256,11 +256,11 @@ function raceStep(dt){ const r=G.race,R=r.R;const before=r.t;r.t+=dt;
   r.pos=1+r.bots.filter(b=>b.s>r.s||b.fin).length;
   if(r.s>=r.L)finishRace();
 }
-function finishRace(){const r=G.race,win=r.pos===1,time=r.t;save.races++;if(win){save.wins++;save.losses=0;save.bucks+=PRIZE;}else save.losses++;
+function finishRace(){const r=G.race,win=r.pos===1,time=r.t;save.races++;if(win){save.wins++;save.losses=0;save.bucks+=r.D.prize;}else save.losses++;
   const old=save.best[r.R.id],rec=!old||time<old;if(rec)save.best[r.R.id]=+time.toFixed(2);persist();
   const list=[...r.bots].sort((a,b)=>(a.fin||1e6-a.s)-(b.fin||1e6-b.s)).map(b=>({n:b.name}));list.splice(r.pos-1,0,{n:'You',me:1});
   audio.tune(win?[523,659,784,1047]:[440,392,330]);G.mode='results';clearKeys();
-  screen(`<div class="shade"><div class="card"><h2>${win?'You won':'You finished '+ord(r.pos)}</h2>${win?`<p class="win"><i class="coin"></i>+${fmt(PRIZE)} Drift Bucks</p>`:'<p>Only first place pays. Drift through corners to fill your nitro, then use it on the straights.</p>'}
+  screen(`<div class="shade"><div class="card"><h2>${win?'You won':'You finished '+ord(r.pos)}</h2>${win?`<p class="win"><i class="coin"></i>+${fmt(r.D.prize)} Drift Bucks</p>`:'<p>Only first place pays. Drift through corners to fill your nitro, then use it on the straights.</p>'}
     <ol>${list.map((x,i)=>`<li class="${x.me?'me':''}"><b>${i+1}</b>${esc(x.n)}</li>`).join('')}</ol>
     <p style="margin-top:12px">Your time ${time2(time)}${rec?', a personal best':`. Personal best ${time2(old)}`}</p>
     <div class="row"><button class="go" data-act="again">Race again</button><button data-act="toGarage">Go to garage</button><button data-act="leave">Free roam</button></div></div></div>`);
@@ -281,7 +281,7 @@ const TUT=[
   {h:'Explore on foot',t:()=>`Walk with ${isT()?'the <b>stick</b>':K('W A S D')}, run with ${K('Shift','Run')}, jump with ${K('Space','Jump')}. Drag to look around. Glowing spray cans around the island unlock rare paint.`,p:s=>s.walk/18},
   {h:'Back in the car',t:()=>`Stand next to your car and press ${K('F','Get in')}.`,p:()=>G.inCar?1:0},
   {h:'Visit the garage',t:()=>`Follow the pink beam to the garage and press ${K('E','Open garage')}. In a hurry? Open the ${K('M','Map')} and travel there.`,p:()=>G.mode==='garage'?1:0,on:()=>setWay(GARAGE)},
-  {h:'Enter a race',t:()=>`Drive to the pink beam and press ${K('E','Race')}. First place pays <b>1,000 Drift Bucks</b> for new cars, upgrades and parts.`,p:s=>s.race?1:0,on:()=>setWay(PLACES.find(p=>p.id==='race-town'))},
+  {h:'Enter a race',t:()=>`Drive to the pink beam and press ${K('E','Race')}. First place pays <b>1,000 to 3,000 Drift Bucks</b>, and harder bots pay more.`,p:s=>s.race?1:0,on:()=>setWay(PLACES.find(p=>p.id==='race-town'))},
 ];
 let ts={};
 function setTut(i){ts={dist:0,turn:0,drift:0,nos:0,walk:0,race:0};G.tut=i;const s=TUT[i];$('tut').hidden=!s;if(!s){G.tut=-1;return;}$('tutStep').textContent=`Lesson ${i+1} of ${TUT.length}`;$('tutHead').textContent=s.h;$('tutText').innerHTML=s.t();$('tutBar').style.width='0';s.on&&s.on();if(i===3)P.nitro=1;}
@@ -309,7 +309,7 @@ function openPause(){G.mode='pause';clearKeys();screen(`<div class="shade"><div 
   <button data-act="night">Switch to ${save.night?'day':'night'}</button><button data-act="mute">Sound: ${save.muted?'off':'on'}</button></div>
   <div class="keys">${[['W A S D','Drive or walk'],['Space','Drift, or jump on foot'],['Shift','Nitro, or run on foot'],['F','Get in or out'],['E','Garage and races'],['R','Reset the car'],['M','Map'],['N','Day or night']].map(([k,t])=>`<kbd>${k}</kbd><span>${t}</span>`).join('')}</div></div></div>`);}
 function openRace(R){G.mode='prompt';clearKeys();P.vx=P.vz=P.v=0;const c=carById(save.cur);screen(`<div class="shade"><div class="card"><h2>${R.name}</h2><p>${R.desc}</p><div class="facts"><div><span>Distance</span><b>${(R.len*R.laps/1000).toFixed(1)} km</b></div><div><span>Laps</span><b>${R.laps}</b></div><div><span>Rivals</span><b>5 bots</b></div><div><span>Your best</span><b>${save.best[R.id]?time2(save.best[R.id]):'None yet'}</b></div></div>
-  <p class="win" style="margin-top:18px"><i class="coin"></i>${fmt(PRIZE)} for first place</p><p>You're driving the ${c.name}. Rivals are matched to your car.</p><h3 style="margin:16px 0 8px">Bot difficulty</h3><div class="opts">${Object.entries(DIFF).map(([k,d])=>`<button class="${save.diff===k?'sel':''}" aria-pressed="${save.diff===k}" data-act="diff" data-v="${k}" data-id="${R.id}">${d.name}</button>`).join('')}</div><div class="row"><button class="go" data-act="race" data-id="${R.id}">Start race</button><button data-act="resume">Not now</button></div></div></div>`);}
+  <p class="win" style="margin-top:18px"><i class="coin"></i>${fmt(DIFF[save.diff].prize)} for first place</p><p>You're driving the ${c.name}. Rivals are matched to your car.</p><h3 style="margin:16px 0 8px">Bot difficulty</h3><div class="opts">${Object.entries(DIFF).map(([k,d])=>`<button class="${save.diff===k?'sel':''}" aria-pressed="${save.diff===k}" data-act="diff" data-v="${k}" data-id="${R.id}">${d.name}<small>${price(d.prize)}</small></button>`).join('')}</div><div class="row"><button class="go" data-act="race" data-id="${R.id}">Start race</button><button data-act="resume">Not now</button></div></div></div>`);}
 function openMap(){ if(G.race){toast('No map during a race. Follow the arrows.');return;}G.mode='map';clearKeys();const at=(x,z)=>`left:${(x+MAP/2)/MAP*100}%;top:${(z+MAP/2)/MAP*100}%`,q=G.inCar?P:H;
   screen(`<div class="shade"><div class="card mapcard"><div class="mapbox"><span id="mapHere"></span>${PLACES.map((p,i)=>`<button class="pin ${p.type}" style="${at(p.x,p.z)}" data-act="travel" data-id="${p.id}" aria-label="Travel to ${p.name}">${p.type==='garage'?'G':i}</button>`).join('')}<i class="pin you" style="${at(q.x,q.z)}" title="You"></i></div>
   <div class="places"><h2>Island map</h2>${PLACES.map((p,i)=>`<div><div><h3>${p.type==='garage'?'G':i}. ${p.name}</h3><p>${p.type==='garage'?'Buy cars, upgrade and customise.':p.R.desc}</p></div><div class="row"><button data-act="travel" data-id="${p.id}">Travel</button><button data-act="way" data-id="${p.id}">${G.way===p?'Clear pin':'Set pin'}</button></div></div>`).join('')}<div class="row"><button class="go" data-act="resume">Close map</button></div></div></div></div>`);
