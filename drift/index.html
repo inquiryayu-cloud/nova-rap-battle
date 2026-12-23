@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drift Bay</title>
+<meta name="claude:search" content="Drift Bay is a 3D free-roam drift racing game set on a sunny low-poly island. Drive, drift and use nitro, race bots on four circuits to win 1,000 Drift Bucks each, then buy eight cars from 100 to 1,000 horsepower, upgrade them, and customise paint, spoilers, body kits and wheels. You can also get out and explore on foot. Includes a tutorial and touch controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Saira+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+
+<div id="hud" hidden>
+  <div id="tl">
+    <div class="plate" id="bucks" title="Drift Bucks"><i class="coin"></i><b id="bucksN">0</b><span>Drift Bucks</span></div>
+    <canvas id="mini" width="360" height="360" aria-label="Minimap"></canvas>
+    <div id="way" hidden></div>
+  </div>
+  <div id="raceHud" hidden><div class="pos"><b id="rPos">6</b><span>of 6</span></div><div><span>Lap</span><b id="rLap">1/2</b></div><div><span>Time</span><b id="rTime">0:00.0</b></div></div>
+  <div id="tr"><button data-act="map" class="sq">Map</button><button data-act="pause" class="sq">Menu</button></div>
+  <div id="tut" hidden><p id="tutStep"></p><h2 id="tutHead"></h2><p id="tutText"></p><div class="meter"><i id="tutBar"></i></div><button data-act="skipTut" class="link">Skip tutorial</button></div>
+  <div id="drift" hidden><b id="driftN">0</b><span id="driftL">Drift</span></div>
+  <div id="big" aria-live="assertive"></div>
+  <div id="toast" aria-live="polite"></div>
+  <div id="prompts"></div>
+  <div id="dash"><div class="speed"><b id="spd">0</b><span>km/h</span></div><div class="nos"><span>Nitro</span><div class="meter"><i id="nos"></i></div></div></div>
+  <div id="touch" hidden>
+    <div id="stick"><i></i></div>
+    <div id="pads"><button data-hold="nitro" id="tNitro">Nitro</button><button data-hold="hand" id="tHand">Drift</button><button data-hold="brake" id="tBrake">Brake</button><button data-hold="gas" id="tGas">Gas</button></div>
+  </div>
+</div>
+
+<div id="screen"></div>
+
+<script src="three.min.js"></script>
+<script src="cars.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
