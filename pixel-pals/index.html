@@ -5,8 +5,8 @@
 <title>Pixel Pals</title>
 <meta name="claude:search" content="A drawing and learning game for kids with a pixel-art look. Children draw pixel art on a canvas, press A to Z to see and hear letters, and press numbers 0 to 20 to count, and learn the seven colors of the rainbow, all with a spoken voice. It works in English or Indonesian. Bigger kids pick a grade from 1 to 6 and play short lessons and quizzes in English and math to earn stars. Similar to a pixel editor plus an educational quiz game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Pixelify+Sans:wght@600;700&display=swap">
-<style>
+<link data-own rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Pixelify+Sans:wght@600;700&display=swap">
+<style data-own>
 :root{color-scheme:light;--ink:#2b1d42;--paper:#fffdf5;--sun:#ffd23f;--coral:#ff8a73;--blue:#8db2ff;--mint:#7be0ad;--main:var(--sun)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -36,6 +36,7 @@ header h1{flex:1;font-size:clamp(26px,5vw,42px);line-height:1.05}
 .home h1{font-size:clamp(52px,12vw,116px);line-height:.95;text-align:center;color:#fff;margin-top:clamp(12px,5vh,56px);
  text-shadow:4px 0 var(--ink),-4px 0 var(--ink),0 4px var(--ink),0 -4px var(--ink),4px 4px var(--ink),-4px 4px var(--ink),4px -4px var(--ink),-4px -4px var(--ink),0 12px var(--ink)}
 .home>button{position:absolute;top:12px;right:16px}
+.home>#download{position:static;align-self:center;font-size:17px}
 .langs{position:absolute;top:12px;left:16px;display:flex;gap:4px}
 .pals{margin-top:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(4px,3vw,40px);align-items:end;padding-bottom:clamp(8px,5vh,50px)}
 .pals button{background:none;box-shadow:none;padding:0;margin:0;display:grid;justify-items:center}
@@ -106,14 +107,14 @@ input[type=color]{width:64px;height:44px;border:4px solid var(--ink);padding:0;b
 .shelf>div{display:grid;gap:4px}.shelf canvas{width:100%}.shelf button{font-size:16px;padding:6px}
 .shelf .paper{background:#fff;padding:8px}
 @media(max-width:760px){.quiz{grid-template-columns:minmax(0,1fr)}.draw{grid-template-columns:minmax(0,1fr) 224px;gap:14px}.tools{padding:12px}}
-@media(max-width:600px){#app{padding:12px 12px 32px;gap:18px}.draw{grid-template-columns:minmax(0,1fr)}.panel{padding:14px}.easel{padding:8px}.grades{grid-template-columns:repeat(2,minmax(0,1fr))}.colors{grid-template-columns:repeat(8,minmax(0,1fr));gap:0}.colors button{min-width:0;margin:4px 3px}.keys{grid-template-columns:repeat(6,minmax(0,1fr))}.keys button{min-width:0}.hues{grid-template-columns:repeat(2,minmax(0,1fr))}.hues button{min-height:58px;font-size:22px}.hues button:last-child{grid-column:1/-1}.home h1{font-size:19vw;margin-top:72px}.home>button,.langs button{font-size:16px;padding:6px 8px}.home>button{right:10px}.langs{left:10px}.pals{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 8px}.pals canvas{width:auto;height:min(23vh,190px)}.pals span{font-size:24px}header button{padding:6px 9px;font-size:17px}header{flex-wrap:wrap;justify-content:space-between;gap:8px}header h1{order:3;flex:1 0 100%}}
+@media(max-width:600px){#app{padding:12px 12px 32px;gap:18px}.draw{grid-template-columns:minmax(0,1fr)}.panel{padding:14px}.easel{padding:8px}.grades{grid-template-columns:repeat(2,minmax(0,1fr))}.colors{grid-template-columns:repeat(8,minmax(0,1fr));gap:0}.colors button{min-width:0;margin:4px 3px}.keys{grid-template-columns:repeat(6,minmax(0,1fr))}.keys button{min-width:0}.hues{grid-template-columns:repeat(2,minmax(0,1fr))}.hues button{min-height:58px;font-size:22px}.hues button:last-child{grid-column:1/-1}.home h1{font-size:19vw;margin-top:72px}.home>button,.langs button{font-size:16px;padding:6px 8px}.home>button{right:10px}.langs{left:10px}.pals{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 8px}.pals canvas{width:auto;height:min(20vh,190px)}.pals span{font-size:24px}header button{padding:6px 9px;font-size:17px}header{flex-wrap:wrap;justify-content:space-between;gap:8px}header h1{order:3;flex:1 0 100%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
 <main id="app"></main>
-<script>
+<script data-own>
 /* ---------- Lesson content ----------
    English: LESSONS.alphabet[grade-1] = [title, what to learn, questions]
    Each question line is:  question|right answer|wrong|wrong            */
@@ -467,7 +468,7 @@ const PICTURES=['🐱','🐶','🦊','🐸','🦁','🐙','🐳','🦄','🍓','
 const FONT={};'0 3E5149453E,1 00427F4000,2 4261514946,3 2241494936,4 1814127F10,5 2745454539,6 3C4A494930,7 0171090503,8 3649494936,9 064949291E,A 7C1211127C,B 7F49494936,C 3E41414122,D 7F4141221C,E 7F49494941,F 7F09090901,G 3E4149497A,H 7F0808087F,I 00417F4100,J 2040413F01,K 7F08142241,L 7F40404040,M 7F020C027F,N 7F0408107F,O 3E4141413E,P 7F09090906,Q 3E4151215E,R 7F09192946,S 4649494931,T 01017F0101,U 3F4040403F,V 1F2040201F,W 3F4038403F,X 6314081463,Y 0708700807,Z 6151494543'.split(',').forEach(s=>FONT[s[0]]=s.slice(2).match(/../g).map(h=>parseInt(h,16)));
 const HUES=['#ffd23f','#ff8a73','#7be0ad','#8db2ff','#ffa6d5','#ffb04a'];
 </script>
-<script>
+<script data-own>
 /* Voice clips (MP3) for letters, numbers and colors, so they talk on every device.
    English: Kokoro voice model. Indonesian: Piper voice id_ID-news_tts. */
 const VOICE={
@@ -615,7 +616,7 @@ const VOICE={
 }
 };
 </script>
-<script>
+<script data-own>
 /* ---------- Bahasa Indonesia ----------
    MATH_ID follows the same order as MATH: [title, what to learn] */
 const MATH_ID=[[
@@ -652,7 +653,10 @@ const MATH_ID=[[
 const WORDS_ID='Apel 🍎,Bola ⚽,Cicak 🦎,Domba 🐑,Es krim 🍦,Foto 📷,Gajah 🐘,Harimau 🐯,Ikan 🐟,Jeruk 🍊,Kucing 🐱,Lebah 🐝,Mobil 🚗,Nanas 🍍,Ombak 🌊,Pisang 🍌,Q 👑,Rumah 🏠,Sapi 🐮,Topi 🎩,Ular 🐍,Vas 🏺,Wortel 🥕,X ❌,Yoyo 🪀,Zebra 🦓'.split(',').map(s=>[s.slice(0,s.lastIndexOf(' ')),s.slice(s.lastIndexOf(' ')+1)]);
 const NUMS_ID='nol satu dua tiga empat lima enam tujuh delapan sembilan sepuluh sebelas'.split(' ').concat('dua tiga empat lima enam tujuh delapan sembilan'.split(' ').map(x=>x+' belas'),'dua puluh');
 const THINGS_ID='apel ikan bintang kue balon bebek bunga'.split(' ');
-const ID=Object.fromEntries(`Back|Kembali
+const ID=Object.fromEntries(`Download game|Unduh game
+Saved! Open the file to play.|Tersimpan! Buka filenya untuk bermain.
+Could not download here. Try in a web browser.|Tidak bisa diunduh di sini. Coba di browser web.
+Back|Kembali
 Sound on|Suara nyala
 Sound off|Suara mati
 Draw|Gambar
@@ -789,7 +793,7 @@ const PATTERNS=[
 [/^A drink needs (\d+) cups of juice for every (\d+) cups of water\. With (\d+) cups of juice, how many cups of water\?$/,'Sebuah minuman butuh $1 gelas jus untuk setiap $2 gelas air. Kalau ada $3 gelas jus, berapa gelas airnya?'],
 [/^What is (\d+)% of (\d+)\?$/,'Berapa $1% dari $2?'],[/^What is the mean of/,'Berapa rata-rata dari'],[/What is x\?$/,'Berapa nilai x?']];
 </script>
-<script>
+<script data-own>
 {
 const $=(s,e=document)=>e.querySelector(s), $$=(s,e=document)=>[...e.querySelectorAll(s)], app=$('#app'), INK='#2b1d42';
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
@@ -887,11 +891,19 @@ addEventListener('keydown',e=>{if(onKey&&!/INPUT/.test(e.target.tagName))onKey(e
 function menu(){sky='#6fcdf5';home=true;scene();app.className='home-page';
   const p=add('div',{className:'pals'});
   for(const[name,to,k,c,ey]of[['Draw','draw','pencil','#ffd23f',10],['Alphabet','alphabet','A','#ff8a73',14],['Numbers','numbers','3','#8db2ff',10],['Colors','colors','rainbow','#7be0ad']]){const s=add('span',{textContent:name});s.style.setProperty('--c',c);p.append(add('button',{type:'button',id:'go-'+to,onclick:()=>{beep(440,660);go(to)}},k==='rainbow'?arch(d=>RAINBOW[Math.max(0,Math.min(6,12.5-d|0))][1]):pal(k,c,ey),s))}
-  const box=add('div',{className:'home'},add('h1',{textContent:'Pixel Pals'}),p,soundBtn(),langPick());app.replaceChildren(box)}
+  const box=add('div',{className:'home'},add('h1',{textContent:'Pixel Pals'}),p,soundBtn(),langPick());if(saver)box.append(saveBtn());app.replaceChildren(box)}
 
 /* ---------- letters and numbers for little ones ---------- */
 function reveal(target,src){const g=target.getContext('2d');target.width=src.width;target.height=src.height;const rows=Math.ceil(src.height/3),cols=Math.ceil(src.width/3),order=shuffle([...Array(rows*cols).keys()]);
   let i=calm.matches?order.length:0;if(!i){const step=()=>{if(!target.isConnected||target.run!==me)return;for(let k=0;k<Math.ceil(order.length/16)&&i<order.length;k++,i++){const x=order[i]%cols*3,y=(order[i]/cols|0)*3;g.drawImage(src,x,y,3,3,x,y,3,3)}if(i<order.length)requestAnimationFrame(step)};const me=target.run={};step()}else{target.run={};g.drawImage(src,0,0)}}
+/* The saved copy is rebuilt from this page's own parts, so it always matches the current game */
+let saver=null;
+const wholeGame=()=>{const own=t=>[...document.querySelectorAll(t+'[data-own]')].map(e=>e.outerHTML).join('\n');
+  return `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Pixel Pals</title>\n<meta name="viewport" content="width=device-width,initial-scale=1">\n${own('link')}\n${own('style')}\n</head>\n<body>\n<canvas id="scene" aria-hidden="true"></canvas>\n<main id="app"></main>\n${own('script')}\n</body>\n</html>\n`};
+const saveBtn=()=>{const b=add('button',{type:'button',id:'download',textContent:'Download game'});b.onclick=async()=>{b.disabled=true;let t='Download game';
+    try{await saver.save({filename:'pixel-pals.html',data:wholeGame()});t='Saved! Open the file to play.'}catch(e){if(!['declined','rate_limited'].includes(e?.code))t='Could not download here. Try in a web browser.'}
+    b.textContent=tr(t);b.disabled=false};return b};
+window.claude?.use?.('downloads').then(d=>{saver=d;const h=$('.home');if(d&&h&&!$('#download'))h.append(saveBtn())}).catch(()=>{});
 const setLang=l=>{lang=l;save('lang',l);document.documentElement.lang=l;hush();beep(440,660)};
 const langPick=()=>{const d=add('div',{className:'langs',role:'group'});d.setAttribute('aria-label','Language / Bahasa');for(const[l,t]of[['id','Indonesia'],['en','English']]){const b=add('button',{type:'button',id:'lang-'+l,textContent:t,raw:1,onclick:()=>{setLang(l);menu();$('#lang-'+l).focus()}});b.setAttribute('aria-pressed',lang===l);d.append(b)}return d};
 const bigKids=s=>add('button',{type:'button',className:'big',id:'big-kids',textContent:'Big kids: grades 1 to 6',onclick:()=>{beep(440,550,660);go(s+'-grades')}});
