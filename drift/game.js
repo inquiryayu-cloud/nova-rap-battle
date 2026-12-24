@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const SAVE_KEY='driftbay.v1', // the game's first name; changing it would wipe players' saves
-   KMH=5.2; // m/s to the number on the dash
+   KMH=3.6; // metres per second to true km/h
 
 // ---------- save ----------
 const save=(()=>{
@@ -196,7 +196,8 @@ function driveStep(dt,inp){
   if(c.drift){c.driftT+=dt;if((c.driftT>.35&&c.slip<.1&&Math.abs(c.steer)<.35)||vf<5)c.drift=false;}
   const av=Math.max(1,Math.abs(vf));let g,yt;
   if(c.drift){g=(inp.hand?1.25:inp.gas?1.75:3)*clamp(28/av,.6,1.1)*grip;yt=c.steer*Math.min(2.1,36*grip*ST.steer/av);}
-  else{g=(inp.hand?3:9)*grip;yt=c.steer*Math.min(av/6.5,22*grip*ST.steer/av,2)*(vf<-.3?-1:vf<.6?vf/.6:1);}
+  else{const down=1+clamp((av-32)/50,0,.6); // downforce: air presses the car onto the road at speed
+    g=(inp.hand?3:9)*grip*down;yt=c.steer*Math.min(av/6.5,22*grip*down*ST.steer/av,2)*(vf<-.3?-1:vf<.6?vf/.6:1);}
   c.yaw+=(yt-c.yaw)*Math.min(1,dt*(c.drift?5.5:10));
   const nl=vl*Math.exp(-g*dt),keep=Math.sqrt(Math.max(0,vf*vf+vl*vl-nl*nl));vf=Math.sign(vf||1)*lerp(Math.abs(vf),keep,.86);vl=nl;
   c.vx=vf*sn-vl*cs;c.vz=vf*cs+vl*sn;c.th=wrapA(c.th+c.yaw*dt);c.v=vf;
@@ -211,7 +212,7 @@ function driveStep(dt,inp){
   if(height(c.x,c.z)<SEA+.35){toast('Splash! Back to the road.');resetCar();return;}
   // drift score fills nitro
   const sliding=c.slip>.2&&sp0>9;
-  if(sliding&&(c.drift||c.slip>.35)){const pt=sp0*c.slip*dt*9*KMH/3.6;c.score+=pt;c.scoreT=1.1;c.nitro=Math.min(1,c.nitro+pt*.00042*ST.nitro);}
+  if(sliding&&(c.drift||c.slip>.35)){const pt=sp0*c.slip*dt*13;c.score+=pt;c.scoreT=1.1;c.nitro=Math.min(1,c.nitro+pt*.00042*ST.nitro);}
   else if(c.score>0){c.scoreT-=dt;if(c.scoreT<=0||c.crash>.2){if(c.score>save.bestDrift&&c.score>300){save.bestDrift=Math.round(c.score);persist();toast('New best drift: '+fmt(c.score));}c.score=0;}}
   c.sliding=sliding;c.smoke=(c.smoke||0)+dt;
   skid(c,(sliding||(inp.hand&&sp0>6))&&c.road);
@@ -245,7 +246,7 @@ function walkStep(dt,inp){
 
 // ---------- races ----------
 // prize: Drift Bucks for first place. ease: how much slower bots drive. wait: how far they back off when you fall behind. chase: how hard they push when you lead.
-const DIFF={easy:{name:'Easy',prize:1000,ease:.37,wait:.5,chase:-.05,yield:true},medium:{name:'Medium',prize:2000,ease:.2,wait:.3,chase:0,yield:true},hard:{name:'Hard',prize:3000,ease:.05,wait:.07,chase:.06}};
+const DIFF={easy:{name:'Easy',prize:1000,ease:.42,wait:.6,chase:-.08,yield:true},medium:{name:'Medium',prize:2000,ease:.2,wait:.3,chase:0,yield:true},hard:{name:'Hard',prize:3000,ease:.08,wait:.1,chase:.06}};
 const BOTS=['Moss','Juno','Tully','Pike','Wren','Dash','Oslo','Kit','Bram','Sable'];
 // Fastest sensible speed at each metre of the circuit: corner limit, then braking and acceleration passes.
 function speedPlan(R,top,acc,lat){const v=new Float32Array(R.N);for(let i=0;i<R.N;i++){let k=0;for(let j=-3;j<4;j++)k+=Math.abs(R.k[R.at(i+j)])/7;v[i]=Math.min(top,Math.sqrt(lat/Math.max(k,.0004)));}
@@ -359,7 +360,7 @@ function drawGarage(mesh){ if(mesh)showCar();const top=document.querySelector('#
      +Object.entries(PARTS).map(([k,g])=>`<h3>${g.name}</h3><div class="opts">${g.opts.map(([id,n,p])=>`<button class="${look[k]===id?'sel':''}" data-act="part" data-k="${k}" data-v="${id}">${n}<small>${look[k]===id?'Fitted':!p||save.parts[k+':'+id]?'Owned':price(p)}</small></button>`).join('')}</div>${k==='rims'?`<h3>Wheel colour</h3><div class="sw">${RIM_COLORS.map(h=>sw('rimColor',h,look.rimColor===h,'Wheel colour')).join('')}</div>`:''}${k==='spoiler'?`<h3>Accent colour for spoiler and stripes</h3><div class="sw">${ACCENTS.map(h=>sw('accent',h,look.accent===h,'Accent colour')).join('')}</div>`:''}`).join('');foot='<button class="go" data-act="resume">Drive out</button>';}
   const bar=(n,v)=>`<div class="stat"><span>${n}</span><div><i style="width:${clamp(v,0,1)*100}%"></i></div></div>`;
   screen(`<div id="gname"><h2>${c.name}</h2><p><b>${fmt(s.hp)} hp</b></p></div><section id="garage"><header><div class="top"><div class="plate"><i class="coin"></i>${fmt(save.bucks)}</div><button data-act="resume">Leave</button></div>
-   <div style="margin-top:12px">${bar('Top speed',(s.top-22)/48)}${bar('Acceleration',(s.acc-4)/17)}${bar('Grip',(s.grip-.7)/.85)}${bar('Nitro',(s.nitro-.2)/1.8)}</div>
+   <div style="margin-top:12px">${bar('Top speed',(s.top-32)/69)}${bar('Acceleration',(s.acc-4.5)/19)}${bar('Grip',(s.grip-.7)/.85)}${bar('Nitro',(s.nitro-.2)/1.8)}</div>
    <div class="tabs" role="tablist">${[['cars','Cars'],['upgrades','Upgrades'],['style','Style']].map(([i,n])=>`<button role="tab" aria-selected="${GR.tab===i}" data-act="tab" data-id="${i}">${n}</button>`).join('')}</div></header><div class="list">${list}</div><footer>${foot}</footer><div id="gtoast"></div></section>`);
   document.querySelector('#garage .list').scrollTop=scroll;}
 function pay(n){if(save.bucks<n){noMoney(n-save.bucks);return false;}save.bucks-=n;audio.tune([880,1175]);return true;}
