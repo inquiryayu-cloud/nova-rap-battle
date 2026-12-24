@@ -92,8 +92,35 @@ function textSprite(text,bg,fg,scale=1){
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,fog:false,depthWrite:false})); s.scale.set(8*scale,2*scale,1); return s;
 }
 
+// The player's house: the nearest open plot to the garage that faces a road. Found after the scenery is placed, so nothing else moves.
+let HOUSE=null;
+function buildHouse(W,add){
+  let best=null,bd=1e9;
+  for(const R of ROADS)for(let i=0;i<R.N;i+=3)for(const s of[1,-1]){const off=s*(HALF+15),x=R.x[i]-R.tz[i]*off,z=R.z[i]+R.tx[i]*off,n=roadNear(x,z),d=Math.hypot(x-GARAGE.x,z-GARAGE.z);
+    if(d>=bd||d<45||n&&n.d<HALF+12||Math.hypot(x-PAD.x,z-PAD.z)<PAD.r+16||height(x,z)<2||blocked(x,z,8.2)||PLACES.some(p=>Math.hypot(p.x-x,p.z-z)<20))continue;best={R,i,s,x,z};bd=d;}
+  const{R,i,s,x,z}=best,ry=Math.atan2(R.tz[i]*s,-R.tx[i]*s),c=Math.cos(ry),k=Math.sin(ry),L=(a,b)=>[x+a*c+b*k,z-a*k+b*c],y=Math.max(...[[-5,-4],[5,-4],[-5,4],[5,4]].map(q=>height(...L(...q)))),b=new Bucket(),g=new Bucket();
+  const bx=(w,h,d,a,yy,q,col,to=b)=>{const p=L(a,q);to.box(w,h,d,p[0],y+yy,p[1],col,ry);},wall='#e6dfd0',trim='#f6f3ec',stone='#8b8780',wood='#7a4a2b';
+  bx(10.6,2.6,8.6,0,-1.05,0,stone);bx(10,3.1,8,0,1.75,0,wall);bx(6.2,2.6,8,-1.9,4.6,0,wall); // two floors, the upper one narrower
+  const roof=(w,len,a,yy,h)=>{const e=new THREE.ExtrudeGeometry(poly([[-w/2,0],[w/2,0],[0,h]]),{depth:len,bevelEnabled:false}).translate(0,0,-len/2),p=L(a,0);b.add(e,M4(p[0],y+yy,p[1],0,ry),'#8d4634');};
+  roof(7.4,9.2,-1.9,5.9,2.1);const p=L(3.6,0);b.add(new THREE.ExtrudeGeometry(poly([[-2.6,0],[2.4,0],[-2.6,1.5]]),{depth:9,bevelEnabled:false}).translate(0,0,-4.5),M4(p[0]+.2*c,y+3.3,p[1]-.2*k,0,ry),'#8d4634');
+  bx(.9,2.4,.9,-3.6,7.4,-1.6,stone);
+  bx(1.3,2.25,.14,-1.2,1.38,4.02,wood);bx(1.6,.14,.2,-1.2,2.55,4.06,trim);for(const q of[-1.95,-.45])bx(.14,2.4,.2,q,1.4,4.06,trim);bx(.07,.07,.12,-.75,1.35,4.13,'#d8b45a');
+  bx(3.6,.22,2,-1.2,.14,4.9,stone);bx(3.8,.16,2.2,-1.2,2.95,4.95,'#8d4634');for(const q of[-2.8,.4])bx(.16,2.8,.16,q,1.5,5.75,trim);
+  bx(2.9,2.4,.12,3.1,1.45,4.02,'#c9c5ba');for(let q=0;q<4;q++)bx(2.8,.05,.05,3.1,.75+q*.55,4.1,'#9d998f'); // car port door
+  const win=(w,h,a,yy,q)=>{const f=Math.sign(q);bx(w+.24,h+.24,.1,a,yy,q,trim);bx(w,h,.06,a,yy,q+.05*f,'#ffffff',g);bx(.06,h,.05,a,yy,q+.09*f,trim);bx(w,.06,.05,a,yy,q+.09*f,trim);};
+  win(1.5,1.3,-3.7,1.75,4.02);win(1.5,1.3,-3.4,4.7,4.02);win(1.5,1.3,-.5,4.7,4.02);win(1.8,1.2,-2.5,1.8,-4.02);win(1.8,1.2,2.4,1.8,-4.02);
+  for(const q of[-4.4,.95]){bx(1.1,.5,.7,q,.35,4.75,wood);b.add(new THREE.IcosahedronGeometry(.55,1),M4(...(v=>[v[0],y+.85,v[1]])(L(q,4.75))),'#4f6d33');}
+  for(let q=5.6;q<13.4;q+=.9){const v=L(-1.2,q+.3),w=L(3.1,q+.3);b.box(1.5,.16,.72,v[0],height(...v)+.04,v[1],'#a29d92',ry);b.box(3,.14,.86,w[0],height(...w)+.04,w[1],'#8f8c85',ry);}
+  const mb=L(-3.2,12.6),my=height(...mb);b.box(.1,1.1,.1,mb[0],my+.55,mb[1],wood,ry);b.box(.26,.28,.5,mb[0],my+1.2,mb[1],'#2f6f8f',ry);
+  add(b.geo(),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  const glass=new THREE.MeshLambertMaterial({color:'#2a3a44',emissive:'#ffcf87',emissiveIntensity:0});add(g.geo(),glass,false);W.night.push(n=>glass.emissiveIntensity=n*1.1);
+  boxOb(x,z,10.2,8.2,ry,9);const door=L(-1.2,8.4),road=roadPoint(R,i*R.ds,s*3.4);if(s<0)road.h+=Math.PI;
+  const sg=textSprite('HOME','#2f6f8f','#ffffff',1.1),sp=L(-1,0);sg.position.set(sp[0],y+10.2,sp[1]);W.scene.add(sg);
+  HOUSE={id:'house',type:'house',name:'Your house',x:door[0],z:door[1],h:ry,road,r:4};PLACES.push(HOUSE);
+}
+
 function buildWorld(scene) {
-  const R=rng(77), W={spin:[],night:[]}, std=o=>new THREE.MeshStandardMaterial(o), vc=({roughness,...o}={})=>new THREE.MeshLambertMaterial({vertexColors:true,...o}); // cheap lighting for the scenery
+  const R=rng(77), W={spin:[],night:[],scene}, std=o=>new THREE.MeshStandardMaterial(o), vc=({roughness,...o}={})=>new THREE.MeshLambertMaterial({vertexColors:true,...o}); // cheap lighting for the scenery
   const add=(geo,mat,cast=true,recv=true)=>{const m=new THREE.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=recv;scene.add(m);return m;};
 
   const speck=(w,base,n,fn)=>canvasTex(w,w,(x)=>{x.fillStyle=base;x.fillRect(0,0,w,w);const q=rng(n);fn(x,q,w);},true);
@@ -233,7 +260,7 @@ function buildWorld(scene) {
     const y=height(x,z),ax=Ro.tz[i]*s,az=-Ro.tx[i]*s,h=Math.atan2(ax,az);plain.box(.16,6.4,.16,x,y+3,z,'#3c4a4e');plain.box(.12,.12,2.2,x+ax*1,y+6.2,z+az*1,'#3c4a4e',h);lampHeads.box(.34,.12,.8,x+ax*2,y+6.1,z+az*2,null,h);addObstacle({x,z,r:.18});
     {const X=x+ax*2.6,Z=z+az*2.6,e=3,rx=Math.atan2(height(X,Z+e)-height(X,Z-e),2*e),rz=Math.atan2(height(X+e,Z)-height(X-e,Z),2*e);pools.add(pool,M4(X,height(X,Z)+.22,Z,-rx,0,rz,17,1,17));}}
   W.lampMat=std({color:'#fff3d0',emissive:'#ffd58a',emissiveIntensity:.1});add(lampHeads.geo(),W.lampMat,false,false);
-  const pm=new THREE.MeshBasicMaterial({map:SOFT_TEX,color:'#c98a3e',transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-10,polygonOffsetUnits:-40}),po=add(pools.geo(),pm,false,false);W.night.push(n=>{po.visible=!!n;pm.opacity=n*.5;});
+  const pm=new THREE.MeshBasicMaterial({map:SOFT_TEX,color:'#c98a3e',transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-10,polygonOffsetUnits:-40}),po=add(pools.geo(),pm,false,false);W.night.push(n=>{po.visible=n>.02;pm.opacity=n*.5;});
   add(plain.geo(),vc());
 
   // trees
@@ -268,26 +295,41 @@ function buildWorld(scene) {
   }
 
   // sky + lights
-  W.skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunC:{value:new THREE.Color()},sun:{value:new THREE.Vector3(.55,.42,.5).normalize()},stars:{value:0},time:{value:0},cloud:{value:new THREE.Color()}},
-    vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 d;uniform vec3 top,hor,sunC,sun,cloud;uniform float stars,time;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+  // Cloud shapes and stars are worked out once into a cube texture (r: cover, g/b: how light falls on them, a: stars). Colours change every frame.
+  { const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,blending:THREE.NoBlending,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec3 d;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
       float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
       float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*ns(p);p=p*2.07+vec2(3.1,1.7);a*=.5;}return s;}
-      void main(){vec3 n=normalize(d);float y=max(n.y,0.),s=max(dot(n,sun),0.);vec3 c=mix(hor,top,pow(y,.42));c+=sunC*(pow(s,1400.)*6.+pow(s,60.)*.22+pow(s,6.)*.1);
-      vec3 q=floor(n*190.);if(n.y>.03)c+=stars*step(.9975,h(q))*(.4+.6*h(q+3.));
-      if(n.y>.02){vec2 p=n.xz/(n.y+.12)*1.15+time*.004;float f=fb(p),m=smoothstep(.5,.78,f)*smoothstep(.02,.2,n.y);float sh=clamp((f-fb(p+sun.xz*.16))*3.+.62,0.,1.);c=mix(c,mix(cloud*.62,cloud,sh)+sunC*pow(s,8.)*.2,m*.92);}
-      gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}`});
-  W.sky=new THREE.Mesh(new THREE.SphereGeometry(1800,32,20),W.skyMat);W.sky.frustumCulled=false;
-  // The sky maths is only run once per day/night change, into a cube texture; each frame just looks it up.
-  const skyScene=new THREE.Scene(),skyRT=new THREE.WebGLCubeRenderTarget(1024,{type:THREE.HalfFloatType,generateMipmaps:false}),skyCam=new THREE.CubeCamera(1,3000,skyRT);skyScene.add(W.sky);
-  const skyLook=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{map:{value:skyRT.texture}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',fragmentShader:'varying vec3 d;uniform samplerCube map;void main(){gl_FragColor=vec4(textureCube(map,d).rgb,1.);\n#include <colorspace_fragment>\n}'});
-  W.sky=new THREE.Mesh(new THREE.SphereGeometry(1800,24,12),skyLook);W.sky.renderOrder=5;W.sky.frustumCulled=false;scene.add(W.sky);W.bakeSky=r=>skyCam.update(r,skyScene);
+      void main(){vec3 n=normalize(d),q=floor(n*190.);vec4 c=vec4(0.);if(n.y>.03)c.a=step(.9975,h(q))*(.4+.6*h(q+3.));
+      if(n.y>.02){vec2 p=n.xz/(n.y+.12)*1.15;float f=fb(p);c.r=smoothstep(.5,.78,f)*smoothstep(.02,.2,n.y)*.92;c.g=(f-fb(p+vec2(.1,0.)))*3.;c.b=(f-fb(p+vec2(0.,.1)))*3.;}gl_FragColor=c;}`});
+    const skyScene=new THREE.Scene(),skyRT=new THREE.WebGLCubeRenderTarget(1024,{type:THREE.HalfFloatType,generateMipmaps:false}),skyCam=new THREE.CubeCamera(1,3000,skyRT),q=new THREE.Mesh(new THREE.SphereGeometry(1800,32,20),m);q.frustumCulled=false;skyScene.add(q);W.bakeSky=r=>skyCam.update(r,skyScene);
+    W.skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{map:{value:skyRT.texture},top:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunC:{value:new THREE.Color()},sun:{value:new THREE.Vector3(0,1,0)},glow:{value:1},stars:{value:0},cloud:{value:new THREE.Color()}},
+      vertexShader:'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
+      fragmentShader:`varying vec3 d;uniform samplerCube map;uniform vec3 top,hor,sunC,sun,cloud;uniform float stars,glow;
+        void main(){vec3 n=normalize(d);vec4 b=textureCube(map,n);float y=max(n.y,0.),s=max(dot(n,sun),0.);vec3 c=mix(hor,top,pow(y,.42));
+        c+=sunC*(pow(s,1400.)*6.+pow(s,60.)*.22*glow+pow(s,6.)*.1*glow)+stars*b.a;
+        float sh=clamp(b.g*sun.x+b.b*sun.z+.62,0.,1.);c=mix(c,mix(cloud*.62,cloud,sh)+sunC*pow(s,8.)*.2*glow,b.r);
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+        }`});
+    W.sky=new THREE.Mesh(new THREE.SphereGeometry(1800,24,12),W.skyMat);W.sky.renderOrder=5;W.sky.frustumCulled=false;scene.add(W.sky); }
   W.sun=new THREE.DirectionalLight('#fff',3);W.sun.castShadow=true;W.sun.shadow.mapSize.set(1536,1536);Object.assign(W.sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,near:10,far:330});W.sun.shadow.normalBias=.06;W.sun.shadow.bias=-.0004;
   W.hemi=new THREE.HemisphereLight('#fff','#888',1);scene.add(W.sun,W.sun.target,W.hemi);scene.fog=new THREE.Fog('#fff',160,1500);
-  W.setNight=n=>{const v=n?1:0,U=W.skyMat.uniforms;U.top.value.set(n?'#050a17':'#2a67ad');U.hor.value.set(n?'#1d2740':'#c3d3dc');U.sunC.value.set(n?'#8fa3cc':'#ffe6bd');U.cloud.value.set(n?'#222c42':'#f4f4f2');U.stars.value=v;scene.fog.color.set(n?'#182136':'#bccbd3');
-    W.sun.color.set(n?'#9db4e8':'#ffebcf');W.sun.intensity=n?.7:3.5;W.hemi.color.set(n?'#5f73a6':'#c4d8ec');W.hemi.groundColor.set(n?'#2c3040':'#837b66');W.hemi.intensity=n?2.5:2;
-    W.wallMat.emissiveIntensity=v*.95;W.lampMat.emissiveIntensity=n?3:.1;W.seaMat.color.set(n?'#07202c':'#11505f');W.night.forEach(f=>f(v));};
-  W.follow=(x,y,z)=>{const s=W.skyMat.uniforms.sun.value;W.sun.target.position.set(x,y,z);W.sun.position.set(x+s.x*170,y+s.y*170,z+s.z*170);W.sky.position.set(x,0,z);};
+  // Time of day. Every colour is given for night, for sunrise/sunset, and for full day, then blended by the height of the sun.
+  const TONES={top:['#050a17','#4a6ea8','#2a67ad'],hor:['#1d2740','#ffb67d','#c3d3dc'],sunC:['#8fa3cc','#ff9a4a','#ffe6bd'],cloud:['#222c42','#ffc4a3','#f4f4f2'],fog:['#182136','#e0b496','#bccbd3'],light:['#9db4e8','#ff9d55','#ffebcf'],sky:['#5f73a6','#d9c3c8','#c4d8ec'],ground:['#2c3040','#94806c','#837b66'],sea:['#07202c','#2b4a5a','#11505f']};
+  for(const k in TONES)TONES[k]=TONES[k].map(c=>new THREE.Color(c));
+  const blend=(out,k,n,d)=>out.copy(TONES[k][1]).lerp(TONES[k][0],n).lerp(TONES[k][2],d),mix3=(a,b,c,n,d)=>lerp(lerp(b,a,n),c,d);
+  W.lightDir=new THREE.Vector3(0,1,0);W.dark=0;W.env=1;
+  W.setTime=h=>{const a=(h-6)/12*Math.PI,el=Math.sin(a),d=smooth(.02,.42,el),n=smooth(.02,.3,-el),U=W.skyMat.uniforms,moon=el<-.06;
+    W.dark=smooth(.1,-.1,el);U.sun.value.set(Math.cos(a)*(moon?-.85:.85),moon?-el:el,.45).normalize();
+    // the shadow light is never quite level, or shadows would stretch right across the island
+    W.lightDir.copy(U.sun.value);W.lightDir.y=Math.max(.2,W.lightDir.y);W.lightDir.normalize();
+    for(const k of['top','hor','sunC','cloud'])blend(U[k].value,k,n,d);U.stars.value=n*n;U.glow.value=moon?.35:1;blend(scene.fog.color,'fog',n,d);
+    blend(W.sun.color,'light',n,d);W.sun.intensity=moon?.7*smooth(.06,.25,-el):3.3*smooth(-.06,.2,el); // the sun hands over to the moon while both are faint
+    blend(W.hemi.color,'sky',n,d);blend(W.hemi.groundColor,'ground',n,d);W.hemi.intensity=mix3(3.3,3.1,2,n,d);blend(W.seaMat.color,'sea',n,d);
+    W.env=mix3(1,.7,1,n,d);W.wallMat.emissiveIntensity=W.dark*.95;W.lampMat.emissiveIntensity=.1+W.dark*2.9;W.night.forEach(f=>f(W.dark));};
+  buildHouse(W,add);
+  W.follow=(x,y,z)=>{const s=W.lightDir;W.sun.target.position.set(x,y,z);W.sun.position.set(x+s.x*170,y+s.y*170,z+s.z*170);W.sky.position.set(x,0,z);};
   W.tick=(dt,t)=>{W.spin.forEach(f=>f(dt));W.sea.position.y=SEA+Math.sin(t*.6)*.08;W.foam.scale.setScalar(1+Math.sin(t*.6)*.004);W.waves.offset.set(t*.012%1,t*.008%1);};
   return W;
 }

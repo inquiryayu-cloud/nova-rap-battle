@@ -7,21 +7,23 @@ const SAVE_KEY='driftbay.v1', // the game's first name; changing it would wipe p
 
 // ---------- save ----------
 const save=(()=>{
-  const d={bucks:0,cur:'pebble',cars:{},parts:{},cans:[],tut:false,losses:0,diff:'easy',wins:0,races:0,best:{},bestDrift:0,muted:false,fast:false,night:false,view:'chase'};
+  const d={bucks:0,cur:'pebble',cars:{},parts:{},cans:[],tut:false,losses:0,diff:'easy',wins:0,races:0,best:{},bestDrift:0,muted:false,fast:false,time:null,outfit:null,wear:{},view:'chase'};
   try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&typeof s==='object')Object.assign(d,s);}catch(e){}
   if(!d.cars.pebble)d.cars.pebble={up:{},look:defaultLook(CARS[0])};
   if(!d.cars[d.cur])d.cur='pebble';
   // one time only: saves that raced before prizes went up are topped up to 2,000
   if(!d.toppedUp){if(d.races>0)d.bucks=Math.max(d.bucks,2000);d.toppedUp=true;}
   if(!['easy','medium','hard'].includes(d.diff))d.diff='easy';
+  if(typeof d.time!=='number')d.time=d.night?22:9;delete d.night; // older saves only knew day or night
+  d.outfit={...defaultOutfit(),...d.outfit};d.wear=d.wear||{};
   return d;
 })();
-const persist=()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}};
-if(save.races)persist();
+const persist=()=>{if(typeof G!=='undefined')save.time=+G.time.toFixed(2);try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}};
+if(save.races)try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}
 // Another tab may have saved since this one last looked. Pick that up, so an old tab can't overwrite newer progress.
 function syncSave(){let n=null;try{n=localStorage.getItem(SAVE_KEY);}catch(e){}if(!n||n===JSON.stringify(save))return;
   try{const s=JSON.parse(n);if(!s||!s.cars||!s.cars[s.cur])return;Object.assign(save,s);}catch(e){return;}
-  cans.forEach(c=>c.g.visible=!save.cans.includes(c.i));refreshCar();if(G.mode==='garage'){GR.sel=save.cur;drawGarage(true);}}
+  cans.forEach(c=>c.g.visible=!save.cans.includes(c.i));refreshCar();if(G.mode==='garage'){GR.sel=save.cur;drawGarage(true);}else if(G.mode==='house'&&!HR.asleep){redress();drawHouse();}refreshHuman();}
 // Gift codes: only the SHA-256 of each code is kept here, so reading this file doesn't give the code away.
 const GIFTS={'cedeafd285dc7ac6e21661d6c1f605127ca334d781cc14957785368e5344fdd4':'monarch'};
 const isNew=()=>!save.tut&&!save.races;
@@ -41,14 +43,14 @@ const world=buildWorld(scene), mapPic=drawMap();
 }
 const studioEnv=scene.environment;
 let envI=.55;
-let worldEnv=null;
+let dayEnv=null,nightEnv=null;
 function bakeReflections(){ // photograph the island once from the city streets, for paint and glass to reflect
   const p=scene.position.clone(),hide=scene.children.filter(o=>o.isSprite||o===carMesh);const vis=hide.map(o=>o.visible);hide.forEach(o=>o.visible=false);
-  world.bakeSky(renderer);
+  world.bakeSky(renderer);const shot=h=>{world.setTime(h);const pm=new THREE.PMREMGenerator(renderer);scene.environment=studioEnv;const e=pm.fromScene(scene,.012,.5,2600).texture;pm.dispose();return e;};
   scene.position.set(20,-height(-20,168)-2.2,-168);scene.updateMatrixWorld(true);world.sky.position.set(-20,0,168);
-  const pm=new THREE.PMREMGenerator(renderer),old=worldEnv;scene.environment=studioEnv;worldEnv=pm.fromScene(scene,.012,.5,2600);scene.environment=worldEnv.texture;if(old)old.dispose();pm.dispose();
+  dayEnv=shot(12);nightEnv=shot(0);
   scene.position.copy(p);scene.updateMatrixWorld(true);hide.forEach((o,i)=>o.visible=vis[i]);}
-const setEnv=()=>{envI=save.night?1.1:1;scene.traverse(o=>{if(o.material&&o.material.isMeshStandardMaterial)o.material.envMapIntensity=envI*(o.material===world.seaMat?.8:o.material.metalness>.2?1:.6);});};
+const setEnv=()=>{envI=world.env;scene.traverse(o=>{if(o.material&&o.material.isMeshStandardMaterial)o.material.envMapIntensity=envI*(o.material===world.seaMat?.8:o.material.metalness>.2?1:.6);});};
 // showroom: polished concrete, dark walls
 const studio=new THREE.Scene();studio.environment=scene.environment;studio.background=new THREE.Color('#15181a');
 { const conc=texCanvas(512,512,(x,w)=>{x.fillStyle='#6d6f70';x.fillRect(0,0,w,w);const q=rng(4);for(let i=0;i<5000;i++){const v=q()*255|0;x.fillStyle=`rgba(${v},${v},${v},${q()*.07})`;const r=1+q()*q()*26;x.beginPath();x.arc(q()*w,q()*w,r,0,7);x.fill();}x.strokeStyle='rgba(20,20,20,.55)';x.lineWidth=2;x.strokeRect(0,0,w,w);});conc.repeat.set(9,9);
@@ -70,11 +72,12 @@ function setLevel(l){level=clamp(l,0,LEVELS.length-1);quality=LEVELS[level];cons
 addEventListener('resize',resize);
 
 // ---------- state ----------
-const G={mode:'title',inCar:true,race:null,t:0,shake:0,way:null,tut:-1};
+const G={time:save.time,mode:'title',inCar:true,race:null,t:0,shake:0,way:null,tut:-1};
 const P={x:0,z:0,y:0,th:0,vx:0,vz:0,steer:0,yaw:0,drift:false,driftT:0,nitro:.5,boost:false,slip:0,v:0,road:true,score:0,scoreT:0,spin:0,crash:0};
 const H={x:0,z:0,y:0,th:0,vy:0,ph:0,sp:0,ground:true};
 let ST=statsOf(CARS[0]), carMesh=null;
-const human=buildPerson('#a83a30','#27323d','#c08158','#231813');human.visible=false;scene.add(human);
+let human=dress(save.outfit);human.visible=false;scene.add(human);
+function refreshHuman(){human.dispose();human=dress(save.outfit);human.visible=!G.inCar;scene.add(human);human.position.set(H.x,H.y,H.z);human.rotation.y=H.th;}
 const head=new THREE.SpotLight('#fff1cf',0,95,.42,.7,.7);scene.add(head,head.target);
 
 function refreshCar(){const o=save.cars[save.cur];ST=statsOf(carById(save.cur),o.up);if(carMesh)carMesh.dispose();carMesh=buildCar(carById(save.cur),o.look,true);scene.add(carMesh);setEnv();placeCar(carMesh,P,0);}
@@ -91,7 +94,7 @@ const typed=e=>e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
 addEventListener('keydown',e=>{ if(typed(e))return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&G.mode==='play')e.preventDefault();
   if(e.repeat)return; keys[e.code]=true; audio.start();
-  if(e.code==='Escape'||e.code==='KeyP'){if(G.mode==='play')openPause();else if(['pause','map','prompt','garage'].includes(G.mode))closeScreen();}
+  if(e.code==='Escape'||e.code==='KeyP'){if(G.mode==='play')openPause();else if(['pause','map','prompt','garage'].concat(HR.asleep?[]:'house').includes(G.mode))closeScreen();}
   if(G.mode==='play'){ if(e.code==='KeyM')openMap(); if(e.code==='KeyR')resetCar(); if(e.code==='KeyC')ACT.view(); if(e.code==='KeyN')toggleNight();
     const p=prompts.find(p=>'Key'+p.key===e.code);if(p)p.fn(); if(e.code==='Space'&&!G.inCar)jump(); }
   else if(G.mode==='map'&&e.code==='KeyM')closeScreen();
@@ -112,7 +115,7 @@ const cam={yaw:0,pitch:.16,orbit:0,idle:9,pos:new THREE.Vector3(),look:new THREE
 let gYaw=.7,gDrag=0;
 $('view').addEventListener('pointerdown',e=>{drag.set(e.pointerId,[e.clientX,e.clientY]);audio.start();try{$('view').setPointerCapture(e.pointerId);}catch(_){}});
 $('view').addEventListener('pointermove',e=>{const l=drag.get(e.pointerId);if(!l)return;const dx=e.clientX-l[0],dy=e.clientY-l[1];l[0]=e.clientX;l[1]=e.clientY;
-  if(G.mode==='garage'){gYaw+=dx*.01;gDrag=2;return;}
+  if(G.mode==='garage'||G.mode==='house'){gYaw+=dx*.01;gDrag=2;return;}
   if(G.inCar)cam.orbit-=dx*.006;else cam.yaw-=dx*.006;cam.pitch=clamp(cam.pitch+dy*.004,-.05,1.1);cam.idle=0;});
 for(const t of['pointerup','pointercancel'])$('view').addEventListener(t,e=>drag.delete(e.pointerId));
 
@@ -166,7 +169,7 @@ const cans=CANS.map((c,i)=>{const p=freeSpot(c[0],c[1],1.4),col=RARE_PAINTS[i].h
   const h=new THREE.Sprite(new THREE.SpriteMaterial({map:SOFT_TEX,color:col,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));h.scale.setScalar(2.6);g.add(h);
   g.position.set(p.x,height(p.x,p.z)+1,p.z);g.visible=!save.cans.includes(i);scene.add(g);return{g,i,...p};});
 // place markers
-for(const p of PLACES){const col=p.type==='garage'?'#00d1bb':'#ffc21a',g=new THREE.CylinderGeometry(p.r,p.r,2.4,40,1,true),c=canvasTex(4,64,(x,w,h)=>{const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,'rgba(255,255,255,0)');q.addColorStop(1,'rgba(255,255,255,.85)');x.fillStyle=q;x.fillRect(0,0,w,h);});
+for(const p of PLACES){const col=p.type==='garage'?'#00d1bb':p.type==='house'?'#5ab0dd':'#ffc21a',g=new THREE.CylinderGeometry(p.r,p.r,2.4,40,1,true),c=canvasTex(4,64,(x,w,h)=>{const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,'rgba(255,255,255,0)');q.addColorStop(1,'rgba(255,255,255,.85)');x.fillStyle=q;x.fillRect(0,0,w,h);});
   p.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:c,color:col,transparent:true,side:THREE.DoubleSide,depthWrite:false}));p.mesh.position.set(p.x,height(p.x,p.z)+1.1,p.z);scene.add(p.mesh);}
 const beacon=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.4,120,20,1,true),new THREE.MeshBasicMaterial({color:'#ff3fa4',transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false,fog:false}));beacon.visible=false;scene.add(beacon);
 // arrows on the road during a race
@@ -327,27 +330,33 @@ function setWay(p){G.way=p;beacon.visible=!!p;if(p)beacon.position.set(p.x,heigh
 // ---------- prompts ----------
 let prompts=[],promptKey='';
 function tickPrompts(){const l=[];if(!G.race){const q=G.inCar?P:H;
-    for(const p of PLACES)if(Math.hypot(p.x-q.x,p.z-q.z)<p.r+(G.inCar?1:0)&&(!G.inCar||Math.abs(P.v)<22))l.push(p.type==='garage'?{key:'E',label:'Open garage',fn:openGarage}:{key:'E',label:'Race: '+p.name,fn:()=>openRace(p.R)});
+    for(const p of PLACES)if(Math.hypot(p.x-q.x,p.z-q.z)<p.r+(G.inCar?1:0)&&(!G.inCar||Math.abs(P.v)<22))l.push(p.type==='garage'?{key:'E',label:'Open garage',fn:openGarage}:p.type==='house'?{key:'E',label:'Go inside',fn:openHouse}:{key:'E',label:'Race: '+p.name,fn:()=>openRace(p.R)});
     if(G.inCar){if(Math.abs(P.v)<7)l.push({key:'F',label:'Get out',fn:getOut});}else if(Math.hypot(P.x-H.x,P.z-H.z)<4)l.push({key:'F',label:'Get in',fn:getIn});
   }else if((G.race.lost||0)>1)l.push({key:'R',label:'Back to track',fn:resetCar});
   prompts=l;const k=l.map(p=>p.key+p.label).join('|')+isT();if(k!==promptKey){promptKey=k;$('prompts').innerHTML=l.map((p,i)=>`<button data-prompt="${i}">${isT()?'':`<kbd>${p.key}</kbd>`}${esc(p.label)}</button>`).join('');}}
 
 // ---------- screens ----------
-function screen(html){$('screen').innerHTML=html;$('hud').hidden=['title','garage'].includes(G.mode)||!!html&&G.mode!=='results';}
-function closeScreen(){ if(G.mode==='garage'){leaveGarage();}G.mode='play';clearKeys();screen('');}
+function screen(html){$('screen').innerHTML=html;$('hud').hidden=['title','garage','house'].includes(G.mode)||!!html&&G.mode!=='results';}
+function closeScreen(){ if(G.mode==='garage')leaveGarage();if(G.mode==='house')leaveHouse();G.mode='play';clearKeys();screen('');}
 function openTitle(){G.mode='title';screen(`<div class="title"><div><h1>Drift<br>Town</h1><p>Race bots for Drift Bucks, build your dream car, and explore the island on wheels or on foot.</p></div><div class="row">${isNew()?'<button class="go" data-act="tutorial">Start with the tutorial</button><button data-act="play">Skip to free roam</button>':'<button class="go" data-act="play">Continue</button><button data-act="tutorial">Replay tutorial</button>'}</div></div>`);}
 function openPause(){G.mode='pause';clearKeys();screen(`<div class="shade"><div class="card menu"><h2>Paused</h2><p>${save.wins} ${save.wins===1?'win':'wins'} from ${save.races} ${save.races===1?'race':'races'}. Best drift ${fmt(save.bestDrift)}. Spray cans ${save.cans.length} of ${CANS.length}.</p>
   <div class="col"><button class="go" data-act="resume">Resume</button>${G.race?'<button data-act="restart">Restart race</button><button data-act="leave">Leave race</button>':'<button data-act="map">Map and fast travel</button><button data-act="tutorial">Replay tutorial</button>'}
-  <button data-act="night">Switch to ${save.night?'day':'night'}</button><button data-act="fast">Graphics: ${save.fast?'fastest':'automatic'}</button><button data-act="mute">Sound: ${save.muted?'off':'on'}</button><button data-act="code">Enter a code</button></div>
+  <button data-act="night">Skip to ${world.dark>.5?'day':'night'}</button><button data-act="fast">Graphics: ${save.fast?'fastest':'automatic'}</button><button data-act="mute">Sound: ${save.muted?'off':'on'}</button><button data-act="code">Enter a code</button></div>
   <div class="keys">${[['W A S D','Drive or walk'],['Space','Drift, or jump on foot'],['Shift','Nitro, or run on foot'],['F','Get in or out'],['E','Garage and races'],['R','Reset the car'],['M','Map'],['C','Driver view'],['N','Day or night']].map(([k,t])=>`<kbd>${k}</kbd><span>${t}</span>`).join('')}</div></div></div>`);}
 function openRace(R){G.mode='prompt';clearKeys();P.vx=P.vz=P.v=0;const c=carById(save.cur);screen(`<div class="shade"><div class="card"><h2>${R.name}</h2><p>${R.desc}</p><div class="facts"><div><span>Distance</span><b>${(R.len*R.laps/1000).toFixed(1)} km</b></div><div><span>Laps</span><b>${R.laps}</b></div><div><span>Rivals</span><b>5 bots</b></div><div><span>Your best</span><b>${save.best[R.id]?time2(save.best[R.id]):'None yet'}</b></div></div>
   <p class="win" style="margin-top:18px"><i class="coin"></i>${fmt(DIFF[save.diff].prize)} for first place</p><p>You're driving the ${c.name}. Rivals are matched to your car.</p><h3 style="margin:16px 0 8px">Bot difficulty</h3><div class="opts">${Object.entries(DIFF).map(([k,d])=>`<button class="${save.diff===k?'sel':''}" aria-pressed="${save.diff===k}" data-act="diff" data-v="${k}" data-id="${R.id}">${d.name}<small>${price(d.prize)}</small></button>`).join('')}</div><div class="row"><button class="go" data-act="race" data-id="${R.id}">Start race</button><button data-act="resume">Not now</button></div></div></div>`);}
+const mark=(p,i)=>p.type==='garage'?'G':p.type==='house'?'H':i;
 function openMap(){ if(G.race){toast('No map during a race. Follow the arrows.');return;}G.mode='map';clearKeys();const at=(x,z)=>`left:${(x+MAP/2)/MAP*100}%;top:${(z+MAP/2)/MAP*100}%`,q=G.inCar?P:H;
-  screen(`<div class="shade"><div class="card mapcard"><div class="mapbox"><span id="mapHere"></span>${PLACES.map((p,i)=>`<button class="pin ${p.type}" style="${at(p.x,p.z)}" data-act="travel" data-id="${p.id}" aria-label="Travel to ${p.name}">${p.type==='garage'?'G':i}</button>`).join('')}<i class="pin you" style="${at(q.x,q.z)}" title="You"></i></div>
-  <div class="places"><h2>Island map</h2>${PLACES.map((p,i)=>`<div><div><h3>${p.type==='garage'?'G':i}. ${p.name}</h3><p>${p.type==='garage'?'Buy cars, upgrade and customise.':p.R.desc}</p></div><div class="row"><button data-act="travel" data-id="${p.id}">Travel</button><button data-act="way" data-id="${p.id}">${G.way===p?'Clear pin':'Set pin'}</button></div></div>`).join('')}<div class="row"><button class="go" data-act="resume">Close map</button></div></div></div></div>`);
+  screen(`<div class="shade"><div class="card mapcard"><div class="mapbox"><span id="mapHere"></span>${PLACES.map((p,i)=>`<button class="pin ${p.type}" style="${at(p.x,p.z)}" data-act="travel" data-id="${p.id}" aria-label="Travel to ${p.name}">${mark(p,i)}</button>`).join('')}<i class="pin you" style="${at(q.x,q.z)}" title="You"></i></div>
+  <div class="places"><h2>Island map</h2>${PLACES.map((p,i)=>`<div><div><h3>${mark(p,i)}. ${p.name}</h3><p>${p.type==='garage'?'Buy cars, upgrade and customise.':p.type==='house'?'Sleep, or change your clothes.':p.R.desc}</p></div><div class="row"><button data-act="travel" data-id="${p.id}">Travel</button><button data-act="way" data-id="${p.id}">${G.way===p?'Clear pin':'Set pin'}</button></div></div>`).join('')}<div class="row"><button class="go" data-act="resume">Close map</button></div></div></div></div>`);
   $('mapHere').replaceWith(mapPic);}
-function travel(p){if(!G.inCar)getIn();closeScreen();const t=p.type==='garage'?{x:p.x,z:p.z,h:p.road.h}:p;warp(t.x,t.z,t.h);if(G.way===p)setWay(null);}
-function toggleNight(){save.night=!save.night;persist();world.setNight(save.night);bakeReflections();setEnv();}
+function travel(p){if(!G.inCar)getIn();closeScreen();const t=p.type==='garage'?{x:p.x,z:p.z,h:p.road.h}:p.type==='house'?p.road:p;warp(t.x,t.z,t.h);if(G.way===p)setWay(null);}
+function toggleNight(){G.time=world.dark>.5?9:21;applyTime(true);persist();}
+// A full day lasts about 13 minutes: 40 seconds for each hour of daylight, 25 for each hour of night.
+const clock=t=>{const m=Math.floor(t*60+1e-6)%1440;return`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`;};
+let envT=0;
+function applyTime(now,dt=0){world.setTime(G.time);envT-=dt;if(now||envT<=0){envT=.5;scene.environment=world.dark>.5?nightEnv:dayEnv;setEnv();}}
+function passTime(dt){G.time=(G.time+dt/(G.time>=6&&G.time<18?40:25))%24;applyTime(false,dt);}
 
 // ---------- garage ----------
 const GR={tab:'cars',sel:null,mesh:null};
@@ -374,7 +383,7 @@ function drawGarage(mesh){ if(mesh)showCar();const top=document.querySelector('#
 function pay(n){if(save.bucks<n){noMoney(n-save.bucks);return false;}save.bucks-=n;audio.tune([880,1175]);return true;}
 function noMoney(n){const f=document.querySelector('#garage footer');audio.beep(160,.2,'square',.15);if(f)f.innerHTML=`<button aria-disabled="true">You need ${fmt(n)} more Drift Bucks</button>`;}
 
-const ACT={
+const ACT={...ROOM_ACT,
   play(){if(!save.tut&&isNew()){save.tut=true;persist();}closeScreen();}, resume:closeScreen, pause:openPause, map(){if(G.mode==='pause'||G.mode==='play')openMap();}, tutorial:beginTut, skipTut(){endTut();setWay(null);toast('Tutorial skipped. Replay it any time from the menu.');},
   fast(){save.fast=!save.fast;persist();setLevel(save.fast?4:1);openPause();},
   night(){toggleNight();openPause();}, mute(){save.muted=!save.muted;persist();if(audio.master)audio.master.gain.value=save.muted?0:.5;openPause();},
@@ -432,11 +441,11 @@ const mini=$('mini').getContext('2d');
 function drawMini(){const q=G.inCar?P:H,th=G.inCar?P.th:cam.yaw,S=360,zoom=G.inCar?1.5:2.4,c=mini;c.setTransform(1,0,0,1,0,0);c.fillStyle='#1b9aa6';c.fillRect(0,0,S,S);c.translate(S/2,S*.58);c.rotate(th-Math.PI);c.scale(zoom,zoom);c.translate(-q.x,-q.z);c.drawImage(mapPic,-MAP/2,-MAP/2);
   if(G.race){const R=G.race.R;c.strokeStyle='#ffc21a';c.lineWidth=5;c.beginPath();for(let i=0;i<=R.N;i+=3){const a=R.at(i);i?c.lineTo(R.x[a],R.z[a]):c.moveTo(R.x[a],R.z[a]);}c.closePath();c.stroke();}
   const dot=(x,z,r,f)=>{c.fillStyle='#fff';c.beginPath();c.arc(x,z,(r+2)/zoom*1.5,0,7);c.fill();c.fillStyle=f;c.beginPath();c.arc(x,z,r/zoom*1.5,0,7);c.fill();};
-  if(G.race)G.race.bots.forEach(b=>dot(b.x,b.z,6,'#e4412f'));else{PLACES.forEach(p=>dot(p.x,p.z,8,p.type==='garage'?'#00897f':'#e4412f'));if(!G.inCar){dot(P.x,P.z,7,'#1f7fd1');cans.forEach(k=>k.g.visible&&dot(k.x,k.z,5,'#ff3fa4'));}
+  if(G.race)G.race.bots.forEach(b=>dot(b.x,b.z,6,'#e4412f'));else{PLACES.forEach(p=>dot(p.x,p.z,8,p.type==='garage'?'#00897f':p.type==='house'?'#2f6f8f':'#e4412f'));if(!G.inCar){dot(P.x,P.z,7,'#1f7fd1');cans.forEach(k=>k.g.visible&&dot(k.x,k.z,5,'#ff3fa4'));}
     if(G.way){let dx=G.way.x-q.x,dz=G.way.z-q.z;const l=Math.hypot(dx,dz),m=95/zoom*1.5;if(l>m){dx*=m/l;dz*=m/l;}dot(q.x+dx,q.z+dz,10,'#ff3fa4');}}
   c.setTransform(1,0,0,1,S/2,S*.58);c.fillStyle='#fff';c.strokeStyle='#12292c';c.lineWidth=5;c.beginPath();c.moveTo(0,-20);c.lineTo(14,15);c.lineTo(0,7);c.lineTo(-14,15);c.closePath();c.stroke();c.fill();}
 let shown=save.bucks,hudT=0;const setT=(id,t)=>{const e=$(id);if(e.textContent!==String(t))e.textContent=t;};
-function drawHud(dt){shown=Math.abs(save.bucks-shown)<4?save.bucks:lerp(shown,save.bucks,Math.min(1,dt*6));setT('bucksN',fmt(shown));setT('spd',Math.round(Math.hypot(P.vx,P.vz)*KMH));setT('gear',P.v<-.5?'R':Math.hypot(P.vx,P.vz)<.4?'N':Math.min(5,1+Math.floor(Math.abs(P.v)/(ST.top/5))));$('nos').style.width=P.nitro*100+'%';
+function drawHud(dt){shown=Math.abs(save.bucks-shown)<4?save.bucks:lerp(shown,save.bucks,Math.min(1,dt*6));setT('bucksN',fmt(shown));setT('clock',clock(Math.floor(G.time*12)/12));setT('spd',Math.round(Math.hypot(P.vx,P.vz)*KMH));setT('gear',P.v<-.5?'R':Math.hypot(P.vx,P.vz)<.4?'N':Math.min(5,1+Math.floor(Math.abs(P.v)/(ST.top/5))));$('nos').style.width=P.nitro*100+'%';
   const d=P.score>60&&G.inCar;$('drift').hidden=!d;if(d){setT('driftN',fmt(P.score));setT('driftL',P.score>4000?'Unreal drift':P.score>2000?'Huge drift':P.score>900?'Great drift':'Drift');}
   $('raceHud').hidden=!G.race;$('tut').hidden=!!G.race||G.tut<0;document.querySelector('#tr [data-act=map]').hidden=!!G.race;if(G.race){const r=G.race;setT('rPos',r.pos||6);setT('rLap',clamp(Math.floor(r.s/r.R.len)+1,1,r.R.laps)+'/'+r.R.laps);setT('rTime',time2(Math.max(0,r.t)));}
   const w=G.way&&!G.race;$('way').hidden=!w;if(w){const q=G.inCar?P:H,l=Math.hypot(G.way.x-q.x,G.way.z-q.z);setT('way',`${G.way.name}, ${Math.round(l)} m`);if(l<6&&G.tut<0)setWay(null);}
@@ -444,10 +453,10 @@ function drawHud(dt){shown=Math.abs(save.bucks-shown)<4?save.bucks:lerp(shown,sa
 function visuals(dt){
   if(carMesh&&G.inCar){placeCar(carMesh,P,dt);const b=carMesh.body,inp=readInput();const pull=clamp((P.v-(P.pv||0))/Math.max(dt,.004),-30,18);P.pv=P.v;P.sq=lerp(P.sq||0,pull,Math.min(1,dt*9)); // body rolls, dives and squats on its springs
     const sp=(k,v,to)=>{P[v]=(P[v]||0)+((to-b.rotation[k])*120-(P[v]||0)*13)*dt;b.rotation[k]+=P[v]*dt;};sp('z','sz',clamp(P.yaw*P.v*.0024,-.06,.06));sp('x','sx',clamp(-P.sq*.0016,-.025,.045));
-    b.position.y=(P.road?.0025:.012)*Math.sin(G.t*(P.road?38:27))*Math.min(1,Math.abs(P.v)/12);carMesh.tailMat.emissiveIntensity=inp.brake||inp.hand?3:save.night?1.2:.5;
+    b.position.y=(P.road?.0025:.012)*Math.sin(G.t*(P.road?38:27))*Math.min(1,Math.abs(P.v)/12);carMesh.tailMat.emissiveIntensity=inp.brake||inp.hand?3:.5+world.dark*.7;
     if(P.drift)carMesh.wheels.forEach(w=>{if(w.front)w.steer.rotation.y=clamp(wrapA(Math.atan2(P.vx,P.vz)-P.th)*.8,-.6,.6);});}
   const s=Math.sin(P.th),c=Math.cos(P.th),b=carById(save.cur).b;flames.forEach((f,i)=>{f.visible=P.boost&&G.inCar&&G.mode==='play';if(f.visible){const q=(i?1:-1)*b.W*.26,l=b.L/2+.25;f.position.set(P.x-s*l+c*q,P.y+.3,P.z-c*l-s*q);f.scale.setScalar(.6+Math.random()*.5);}});
-  head.visible=save.night;head.intensity=save.night&&G.inCar?70:0;head.position.set(P.x+s*1.5,P.y+2,P.z+c*1.5);head.target.position.set(P.x+s*24,P.y-.5,P.z+c*24);
+  head.intensity=G.inCar?70*world.dark:0;head.position.set(P.x+s*1.5,P.y+2,P.z+c*1.5);head.target.position.set(P.x+s*24,P.y-.5,P.z+c*24);
   for(const p of smoke)if(p.t<9){p.t+=dt;const k=p.t/1.1;if(k>=1){p.t=9;p.s.visible=false;continue;}p.s.position.x+=p.vx*dt;p.s.position.z+=p.vz*dt;p.s.position.y+=dt*.9;p.s.scale.setScalar((.7+k*3)*p.k);p.s.material.opacity=.4*(1-k);}
   for(const k of cans)if(k.g.visible){k.g.rotation.y+=dt*1.6;k.g.position.y=height(k.x,k.z)+1+Math.sin(G.t*2+k.i)*.12;}
   PLACES.forEach(p=>p.mesh.scale.y=1+.15*Math.sin(G.t*2.4));
@@ -465,9 +474,10 @@ function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000||0,dt
   render(sdt);}
 function render(dt){
   if(G.mode==='garage'){audio.engine(false,0);renderGarage(dt);return;}
-  if(G.mode==='play'){const n=Math.max(1,Math.ceil(dt*90-.01));for(let i=0;i<n&&G.mode==='play';i++)step(dt/n);} // whole steps that always add up to exactly one frame
+  if(G.mode==='house'){audio.engine(false,0);applyTime(false,dt);renderHouse(dt);return;}
+  if(G.mode==='play'){passTime(dt);const n=Math.max(1,Math.ceil(dt*90-.01));for(let i=0;i<n&&G.mode==='play';i++)step(dt/n);} // whole steps that always add up to exactly one frame
   else if(G.mode==='title'){G.t+=dt;tickTraffic(dt);}
-  if(G.mode==='garage')return;
+  if(G.mode==='garage'||G.mode==='house')return;
   if(G.mode==='play'||G.mode==='title'){updateCamera(dt);visuals(dt);}
   if(!$('hud').hidden)drawHud(dt);
   const inp=readInput();audio.engine(G.mode==='play'&&G.inCar,Math.abs(P.v),inp.gas,P.sliding?clamp(P.slip*1.4,0,1):0,P.boost);
@@ -476,4 +486,4 @@ function render(dt){
 
 // ---------- go ----------
 {const g=GARAGE.road;P.x=g.x;P.z=g.z;P.th=g.h;}
-world.setNight(save.night);bakeReflections();refreshCar();uiFoot();setLevel(save.fast?4:1);openTitle();renderer.compile(scene,camera);requestAnimationFrame(frame);
+bakeReflections();applyTime(true);refreshCar();uiFoot();setLevel(save.fast?4:1);openTitle();renderer.compile(scene,camera);requestAnimationFrame(frame);

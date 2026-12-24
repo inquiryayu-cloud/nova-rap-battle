@@ -21,6 +21,7 @@ button.link{background:none;border:0;padding:4px 0;min-height:32px;font-size:15p
 .plate{background:var(--cream);color:var(--deep);border:2px solid var(--cream);outline:2px solid var(--deep);outline-offset:-5px;border-radius:9px;padding:9px 16px;font-size:26px;font-weight:800;line-height:1}
 .plate span{font:600 14px "Saira Semi Condensed",sans-serif;margin-left:7px}
 #mini{width:172px;height:172px;border-radius:50%;border:4px solid var(--cream)}
+#clock{justify-self:center;margin-top:-26px;position:relative;background:var(--deep);color:var(--cream);font:700 18px/1 "Saira Condensed",sans-serif;font-variant-numeric:tabular-nums;padding:5px 11px;border-radius:7px}
 #way{background:var(--deep);padding:3px 10px;border-radius:6px;font-size:15px}
 #tr{position:absolute;right:16px;top:16px;display:flex;gap:8px}
 #hud .sq{border-color:var(--cream);background:var(--cream)}#hud .sq:hover{background:var(--sun)}
@@ -90,7 +91,10 @@ kbd{font:700 15px "Saira Condensed",sans-serif;background:var(--deep);color:#fff
 .list>h3{font-size:20px;margin:16px 0 8px}.list>h3:first-child{margin-top:0}
 .sw{display:flex;flex-wrap:wrap;gap:8px}.sw button{width:44px;height:44px;padding:0;border-radius:50%;border:3px solid #fff;outline:2px solid var(--line)}.sw button.sel{outline:3px solid var(--ink)}.sw button.lock{opacity:.35}.sw button.rare{border-radius:10px;background-image:linear-gradient(135deg,#fff9 0 25%,#fff0 50%,#0003)}
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}.opts button{font-size:17px;padding:7px 8px;border-color:var(--line)}.opts button.sel{background:var(--ink);color:#fff;border-color:var(--ink)}.opts small{display:block;font:500 14px "Saira Semi Condensed",sans-serif}
+#garage.house .col{display:grid;gap:9px;margin-top:14px}#garage.house .col button{text-align:left;padding:11px 16px}#garage.house .col b{display:block;font-size:22px}#garage.house .col small{font:500 15px "Saira Semi Condensed",sans-serif}
+#nap{position:absolute;inset:0;background:#05070c;opacity:0;display:grid;place-items:center;color:#fff}#nap p{font:700 40px "Saira Condensed",sans-serif}.pin.house{background:#2f6f8f}
 #gname{position:absolute;left:clamp(16px,4vw,48px);top:clamp(16px,4vw,40px);color:#fff;pointer-events:none;max-width:50vw}
+#gname.small h2{font-size:clamp(30px,4vw,44px)!important}#gname.small{max-width:30vw}
 #gname h2{font-size:clamp(44px,8vw,104px);font-weight:800;line-height:.85}#gname p{font-size:18px;margin-top:10px}#gname b{font-size:27px;color:var(--sun)}
 
 @media(max-width:760px){
