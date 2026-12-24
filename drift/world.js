@@ -224,6 +224,9 @@ function buildWorld(scene) {
     for(const q of[-1,1]){const x=p.x+c*q*9,z=p.z-s*q*9;plain.box(.7,8,.7,x,y+3.5,z,'#e4412f',p.h);addObstacle({x,z,r:.6});taken.push({x,z,r:3});}
     plain.box(18.7,1.8,.6,p.x,y+7.4,p.z,'#f6f3ea',p.h);for(let k=0;k<18;k++)for(let j=0;j<2;j++)if((k+j)%2)plain.box(1,.45,.7,p.x+c*(k-8.5),y+6.75+j*1.3,p.z-s*(k-8.5),'#17191c',p.h);
     const t=textSprite(Ro.name,'#00897f','#ffffff',1.3);t.position.set(p.x,y+10.4,p.z);scene.add(t);}
+  // reflector posts: something close by to rush past, so speed can be felt
+  for(const Ro of ROADS)if(!Ro.walk)for(let i=6;i<Ro.N-6;i++){if(i%Math.round(16/Ro.ds))continue;for(const s of[1,-1]){const off=s*(HALF+1.1),x=Ro.x[i]-Ro.tz[i]*off,z=Ro.z[i]+Ro.tx[i]*off,n=roadNear(x,z);if(!n||n.d<HALF+.8||Math.hypot(x-GARAGE.x,z-GARAGE.z)<16||Math.hypot(x-PAD.x,z-PAD.z)<PAD.r+1)continue;
+    const y=height(x,z),h=Math.atan2(Ro.tx[i],Ro.tz[i]);plain.box(.13,1,.07,x,y+.4,z,'#e9e7df',h);plain.box(.135,.16,.075,x,y+.72,z,s>0?'#c8261c':'#e8901a',h);}}
   // street lamps
   const lampHeads=new Bucket(),pools=new Bucket(),pool=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
   for(const Ro of ROADS)for(let i=8;i<Ro.N-8;i+=18){const s=(i/18|0)%2?1:-1,off=s*(HALF+2),x=Ro.x[i]-Ro.tz[i]*off,z=Ro.z[i]+Ro.tx[i]*off,n=roadNear(x,z);if(!n||n.d<HALF+1.2||Math.hypot(x-GARAGE.x,z-GARAGE.z)<16||Math.hypot(x-PAD.x,z-PAD.z)<PAD.r+1)continue;

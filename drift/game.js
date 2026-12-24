@@ -7,7 +7,7 @@ const SAVE_KEY='driftbay.v1', // the game's first name; changing it would wipe p
 
 // ---------- save ----------
 const save=(()=>{
-  const d={bucks:0,cur:'pebble',cars:{},parts:{},cans:[],tut:false,losses:0,diff:'easy',wins:0,races:0,best:{},bestDrift:0,muted:false,fast:false,night:false};
+  const d={bucks:0,cur:'pebble',cars:{},parts:{},cans:[],tut:false,losses:0,diff:'easy',wins:0,races:0,best:{},bestDrift:0,muted:false,fast:false,night:false,view:'chase'};
   try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&typeof s==='object')Object.assign(d,s);}catch(e){}
   if(!d.cars.pebble)d.cars.pebble={up:{},look:defaultLook(CARS[0])};
   if(!d.cars[d.cur])d.cur='pebble';
@@ -92,7 +92,7 @@ addEventListener('keydown',e=>{ if(typed(e))return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&G.mode==='play')e.preventDefault();
   if(e.repeat)return; keys[e.code]=true; audio.start();
   if(e.code==='Escape'||e.code==='KeyP'){if(G.mode==='play')openPause();else if(['pause','map','prompt','garage'].includes(G.mode))closeScreen();}
-  if(G.mode==='play'){ if(e.code==='KeyM')openMap(); if(e.code==='KeyR')resetCar(); if(e.code==='KeyN')toggleNight();
+  if(G.mode==='play'){ if(e.code==='KeyM')openMap(); if(e.code==='KeyR')resetCar(); if(e.code==='KeyC')ACT.view(); if(e.code==='KeyN')toggleNight();
     const p=prompts.find(p=>'Key'+p.key===e.code);if(p)p.fn(); if(e.code==='Space'&&!G.inCar)jump(); }
   else if(G.mode==='map'&&e.code==='KeyM')closeScreen();
 });
@@ -108,7 +108,7 @@ function readInput(){ if(forced)return forced; const k=(...a)=>a.some(c=>keys[c]
     fwd:clamp((k('KeyW','ArrowUp')?1:0)-(k('KeyS','ArrowDown')?1:0)-touch.y,-1,1)};}
 
 // camera drag
-const cam={yaw:0,pitch:.24,orbit:0,idle:9,pos:new THREE.Vector3(),look:new THREE.Vector3(),fov:62}, drag=new Map();
+const cam={yaw:0,pitch:.16,orbit:0,idle:9,pos:new THREE.Vector3(),look:new THREE.Vector3(),fov:62}, drag=new Map();
 let gYaw=.7,gDrag=0;
 $('view').addEventListener('pointerdown',e=>{drag.set(e.pointerId,[e.clientX,e.clientY]);audio.start();try{$('view').setPointerCapture(e.pointerId);}catch(_){}});
 $('view').addEventListener('pointermove',e=>{const l=drag.get(e.pointerId);if(!l)return;const dx=e.clientX-l[0],dy=e.clientY-l[1];l[0]=e.clientX;l[1]=e.clientY;
@@ -133,10 +133,11 @@ const audio={ctx:null,start(){ if(this.ctx){if(this.ctx.state==='suspended')this
     this.osc=['sawtooth','square','sawtooth'].map((t,i)=>{const o=c.createOscillator(),g=c.createGain();o.type=t;g.gain.value=[.5,.3,.25][i];o.connect(g).connect(lp);o.start();return o;});
     const b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noise=b;
     const n=c.createBufferSource();n.buffer=b;n.loop=true;const bp=this.bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1100;bp.Q.value=3;this.sg=c.createGain();this.sg.gain.value=0;n.connect(bp).connect(this.sg).connect(this.master);
-    const w=c.createBiquadFilter();w.type='highpass';w.frequency.value=2500;this.ng=c.createGain();this.ng.gain.value=0;n.connect(w).connect(this.ng).connect(this.master);n.start(); },
+    const w=c.createBiquadFilter();w.type='highpass';w.frequency.value=2500;this.ng=c.createGain();this.ng.gain.value=0;n.connect(w).connect(this.ng).connect(this.master);
+    const rl=this.rl=c.createBiquadFilter();rl.type='lowpass';rl.frequency.value=200;this.rg=c.createGain();this.rg.gain.value=0;n.connect(rl).connect(this.rg).connect(this.master);n.start(); }, // the low-pass branch is tyre and wind noise
   engine(on,v,gas,skid,boost){ if(!this.ctx)return;const t=this.ctx.currentTime,g=ST.top/5,r=(v%g)/g*.6+.4*Math.min(1,v/ST.top)+.12,base=42+carById(save.cur).hp*.012,f=base+r*(gas?125:100);
     this.osc[0].frequency.setTargetAtTime(f,t,.05);this.osc[1].frequency.setTargetAtTime(f/2,t,.05);this.osc[2].frequency.setTargetAtTime(f*1.505,t,.05);
-    this.lp.frequency.setTargetAtTime(gas?500+r*1500:380+r*500,t,.08);this.eg.gain.setTargetAtTime(on?(gas?.2:.11):0,t,.1);this.sg.gain.setTargetAtTime(on?skid*.45:0,t,.06);this.bp.frequency.setTargetAtTime(850+v*9,t,.1);this.ng.gain.setTargetAtTime(on&&boost?.16:0,t,.06); },
+    this.lp.frequency.setTargetAtTime(gas?500+r*1500:380+r*500,t,.08);this.eg.gain.setTargetAtTime(on?(gas?.2:.11):0,t,.1);this.sg.gain.setTargetAtTime(on?skid*.45:0,t,.06);this.bp.frequency.setTargetAtTime(850+v*9,t,.1);this.rg.gain.setTargetAtTime(on?Math.min(.42,Math.sqrt(v/60)*.32):0,t,.12);this.rl.frequency.setTargetAtTime(180+v*22,t,.12);this.ng.gain.setTargetAtTime(on&&boost?.16:0,t,.06); },
   beep(f,len=.15,type='triangle',vol=.35){ if(!this.ctx)return;const c=this.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(this.master);o.start(t);o.stop(t+len); },
   tune(n){n.forEach((f,i)=>setTimeout(()=>this.beep(f,.28),i*110));},
   thud(v){ if(!this.ctx)return;const c=this.ctx,t=c.currentTime,s=c.createBufferSource(),g=c.createGain(),l=c.createBiquadFilter();s.buffer=this.noise;l.type='lowpass';l.frequency.value=320;g.gain.setValueAtTime(Math.min(1,v),t);g.gain.exponentialRampToValueAtTime(.001,t+.25);s.connect(l).connect(g).connect(this.master);s.start(t,Math.random(),.3); } };
@@ -237,7 +238,7 @@ function warp(x,z,h){Object.assign(P,{x,z,th:wrapA(h),vx:0,vz:0,v:0,yaw:0,drift:
 function getOut(){ if(G.race||Math.abs(P.v)>7){toast(G.race?'Finish the race first':'Slow down to get out');return;}
   P.vx=P.vz=P.v=P.yaw=0;P.drift=false;P.score=0;G.inCar=false;let sx=P.x+Math.cos(P.th)*1.9,sz=P.z-Math.sin(P.th)*1.9;if(blocked(sx,sz,.4)){sx=P.x-Math.cos(P.th)*1.9;sz=P.z+Math.sin(P.th)*1.9;if(blocked(sx,sz,.4))({x:sx,z:sz}=freeSpot(P.x+3,P.z,.5));}
   Object.assign(H,{x:sx,z:sz,th:P.th,vy:0,y:height(sx,sz)+.1,ground:true,sp:0});human.visible=true;cam.yaw=P.th+cam.orbit;cam.orbit=0;cam.pitch=.3;audio.beep(220,.07,'square',.15);uiFoot();placeCar(carMesh,P,0);}
-function getIn(){G.inCar=true;human.visible=false;cam.orbit=0;cam.pitch=.24;audio.beep(330,.07,'square',.15);uiFoot();}
+function getIn(){G.inCar=true;human.visible=false;cam.orbit=0;cam.pitch=.16;audio.beep(330,.07,'square',.15);uiFoot();}
 function jump(){if(!G.inCar&&H.ground){H.vy=5.4;H.ground=false;}}
 function walkStep(dt,inp){
   const mag=Math.min(1,Math.hypot(inp.fwd,inp.steer)),run=inp.nitro?8.5:4.2;H.sp+=(mag*run-H.sp)*Math.min(1,dt*10);
@@ -338,7 +339,7 @@ function openTitle(){G.mode='title';screen(`<div class="title"><div><h1>Drift<br
 function openPause(){G.mode='pause';clearKeys();screen(`<div class="shade"><div class="card menu"><h2>Paused</h2><p>${save.wins} ${save.wins===1?'win':'wins'} from ${save.races} ${save.races===1?'race':'races'}. Best drift ${fmt(save.bestDrift)}. Spray cans ${save.cans.length} of ${CANS.length}.</p>
   <div class="col"><button class="go" data-act="resume">Resume</button>${G.race?'<button data-act="restart">Restart race</button><button data-act="leave">Leave race</button>':'<button data-act="map">Map and fast travel</button><button data-act="tutorial">Replay tutorial</button>'}
   <button data-act="night">Switch to ${save.night?'day':'night'}</button><button data-act="fast">Graphics: ${save.fast?'fastest':'automatic'}</button><button data-act="mute">Sound: ${save.muted?'off':'on'}</button><button data-act="code">Enter a code</button></div>
-  <div class="keys">${[['W A S D','Drive or walk'],['Space','Drift, or jump on foot'],['Shift','Nitro, or run on foot'],['F','Get in or out'],['E','Garage and races'],['R','Reset the car'],['M','Map'],['N','Day or night']].map(([k,t])=>`<kbd>${k}</kbd><span>${t}</span>`).join('')}</div></div></div>`);}
+  <div class="keys">${[['W A S D','Drive or walk'],['Space','Drift, or jump on foot'],['Shift','Nitro, or run on foot'],['F','Get in or out'],['E','Garage and races'],['R','Reset the car'],['M','Map'],['C','Driver view'],['N','Day or night']].map(([k,t])=>`<kbd>${k}</kbd><span>${t}</span>`).join('')}</div></div></div>`);}
 function openRace(R){G.mode='prompt';clearKeys();P.vx=P.vz=P.v=0;const c=carById(save.cur);screen(`<div class="shade"><div class="card"><h2>${R.name}</h2><p>${R.desc}</p><div class="facts"><div><span>Distance</span><b>${(R.len*R.laps/1000).toFixed(1)} km</b></div><div><span>Laps</span><b>${R.laps}</b></div><div><span>Rivals</span><b>5 bots</b></div><div><span>Your best</span><b>${save.best[R.id]?time2(save.best[R.id]):'None yet'}</b></div></div>
   <p class="win" style="margin-top:18px"><i class="coin"></i>${fmt(DIFF[save.diff].prize)} for first place</p><p>You're driving the ${c.name}. Rivals are matched to your car.</p><h3 style="margin:16px 0 8px">Bot difficulty</h3><div class="opts">${Object.entries(DIFF).map(([k,d])=>`<button class="${save.diff===k?'sel':''}" aria-pressed="${save.diff===k}" data-act="diff" data-v="${k}" data-id="${R.id}">${d.name}<small>${price(d.prize)}</small></button>`).join('')}</div><div class="row"><button class="go" data-act="race" data-id="${R.id}">Start race</button><button data-act="resume">Not now</button></div></div></div>`);}
 function openMap(){ if(G.race){toast('No map during a race. Follow the arrows.');return;}G.mode='map';clearKeys();const at=(x,z)=>`left:${(x+MAP/2)/MAP*100}%;top:${(z+MAP/2)/MAP*100}%`,q=G.inCar?P:H;
@@ -377,6 +378,7 @@ const ACT={
   play(){if(!save.tut&&isNew()){save.tut=true;persist();}closeScreen();}, resume:closeScreen, pause:openPause, map(){if(G.mode==='pause'||G.mode==='play')openMap();}, tutorial:beginTut, skipTut(){endTut();setWay(null);toast('Tutorial skipped. Replay it any time from the menu.');},
   fast(){save.fast=!save.fast;persist();setLevel(save.fast?4:1);openPause();},
   night(){toggleNight();openPause();}, mute(){save.muted=!save.muted;persist();if(audio.master)audio.master.gain.value=save.muted?0:.5;openPause();},
+  view(){if(!G.inCar){toast('Get in the car first');return;}save.view=save.view==='driver'?'chase':'driver';persist();cam.orbit=0;cam.pitch=.16;snapCam=true;toast(save.view==='driver'?'Driver view':'Outside view');},
   code(){screen(`<div class="shade"><div class="card menu"><h2>Enter a code</h2><p id="codeMsg" aria-live="polite">Type your code, then press Use code.</p><input id="code" aria-label="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><div class="row"><button class="go" data-act="useCode">Use code</button><button data-act="pause">Back</button></div></div></div>`);$('code').focus();$('code').onkeydown=e=>{if(e.key==='Enter')ACT.useCode();};},
   async useCode(){const say=t=>{const m=$('codeMsg');if(m)m.textContent=t;},t=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!t)return say('Type your code first.');
     let id;try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));id=GIFTS[[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')];}catch(e){return say("This browser can't check codes.");}
@@ -408,13 +410,20 @@ function updateCamera(dt){
   cam.idle+=dt;let tx,ty,tz,yaw,dist,h;
   if(G.mode==='title'){const a=G.t*.12+2.2;camera.position.set(P.x+Math.sin(a)*7.2,P.y+1.7,P.z+Math.cos(a)*7.2);camera.lookAt(P.x,P.y+.95,P.z);camera.fov=50;const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,w>h?-w*.2:0,w>h?0:-h*.12,w,h);snapCam=true;return;}
   if(camera.view&&camera.view.enabled)camera.clearViewOffset();
-  if(G.inCar){ if(cam.idle>1.4&&Math.abs(P.v)>3){cam.orbit*=Math.exp(-3*dt);cam.pitch+=(.24-cam.pitch)*Math.min(1,dt*2);}
-    const sp=Math.hypot(P.vx,P.vz),dir=sp>4&&P.v>0?P.th+wrapA(Math.atan2(P.vx,P.vz)-P.th)*.6:P.th;cam.yaw+=wrapA(dir-cam.yaw)*(snapCam?1:Math.min(1,dt*5.5));yaw=cam.yaw+cam.orbit;dist=6.4+sp*.022;h=1.25;tx=P.x;ty=P.y+h;tz=P.z;
-    cam.fov+=((62+Math.min(18,sp*.3)+(P.boost?9:0))-cam.fov)*Math.min(1,dt*4);}
-  else{yaw=cam.yaw;dist=4.6;tx=H.x;ty=H.y+1.55;tz=H.z;cam.fov+=(60-cam.fov)*Math.min(1,dt*5);}
+  if(G.inCar){ if(cam.idle>1.4&&Math.abs(P.v)>3){cam.orbit*=Math.exp(-3*dt);cam.pitch+=(.16-cam.pitch)*Math.min(1,dt*2);}
+    if(save.view==='driver'){ // eyes at the base of the windscreen, about as high off the road as in a real car
+      const b=carById(save.cur).b,v=Math.hypot(P.vx,P.vz);placeCar(carMesh,P,0);carMesh.updateMatrixWorld();camera.near=.1; // move the car first, or it runs ahead of the camera
+      camera.position.copy(v3.set(0,b.belt+.32,b.cab[0]+.1).applyMatrix4(carMesh.matrixWorld));
+      const a=cam.orbit+(P.drift?clamp(wrapA(Math.atan2(P.vx,P.vz)-P.th),-.5,.5)*.5:0);camera.lookAt(v3.set(Math.sin(a)*20,b.belt-.2,b.cab[0]+Math.cos(a)*20).applyMatrix4(carMesh.matrixWorld));
+      if(G.shake>0){G.shake=Math.max(0,G.shake-dt*1.5);camera.position.y+=(Math.random()-.5)*G.shake*.4;}
+      cam.yaw=P.th;snapCam=true;const f=70+Math.min(14,v*.2)+(P.boost?7:0);cam.fov+=(f-cam.fov)*Math.min(1,dt*4);camera.fov=cam.fov;camera.updateProjectionMatrix();return;}
+    if(camera.near!==.4){camera.near=.4;camera.updateProjectionMatrix();}
+    const sp=Math.hypot(P.vx,P.vz),dir=sp>4&&P.v>0?P.th+wrapA(Math.atan2(P.vx,P.vz)-P.th)*.6:P.th;cam.yaw+=wrapA(dir-cam.yaw)*(snapCam?1:Math.min(1,dt*5.5));yaw=cam.yaw+cam.orbit;dist=5.5+sp*.02;h=1.1;tx=P.x;ty=P.y+h;tz=P.z;
+    cam.fov+=((66+Math.min(20,sp*.34)+(P.boost?9:0))-cam.fov)*Math.min(1,dt*4);}
+  else{if(camera.near!==.4){camera.near=.4;camera.updateProjectionMatrix();}yaw=cam.yaw;dist=4.6;tx=H.x;ty=H.y+1.55;tz=H.z;cam.fov+=(60-cam.fov)*Math.min(1,dt*5);}
   // pull in if a building is in the way
   const cp=Math.cos(cam.pitch);let d=dist;for(let k=1;k<=dist;k+=.7){let hit=false;collide(tx-Math.sin(yaw)*k*cp,tz-Math.cos(yaw)*k*cp,.3,(a,b,q)=>{if(q>.25)hit=true;});if(hit&&k>1.2){d=Math.max(1.8,k-.7);break;}}
-  want.set(tx-Math.sin(yaw)*d*cp,ty+Math.sin(cam.pitch)*d+.35,tz-Math.cos(yaw)*d*cp);want.y=Math.max(want.y,height(want.x,want.z)+.5);
+  want.set(tx-Math.sin(yaw)*d*cp,ty+Math.sin(cam.pitch)*d+.25,tz-Math.cos(yaw)*d*cp);want.y=Math.max(want.y,height(want.x,want.z)+.5);
   const e=snapCam?1:Math.min(1,dt*(G.inCar?16:14));cam.pos.x=want.x;cam.pos.z=want.z;cam.pos.y+=(want.y-cam.pos.y)*e;snapCam=false;camera.position.copy(cam.pos);
   if(G.shake>0){G.shake=Math.max(0,G.shake-dt*1.5);camera.position.x+=(Math.random()-.5)*G.shake;camera.position.y+=(Math.random()-.5)*G.shake;}
   camera.lookAt(tx,ty+.15,tz);if(Math.abs(camera.fov-cam.fov)>.05){camera.fov=cam.fov;camera.updateProjectionMatrix();}
