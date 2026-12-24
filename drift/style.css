@@ -60,6 +60,7 @@ kbd{font:700 15px "Saira Condensed",sans-serif;background:var(--deep);color:#fff
 .card{background:var(--cream);border-radius:16px;padding:26px 28px;width:min(520px,100%)}
 .card h2{font-size:40px;font-weight:800;line-height:1.02;margin-bottom:8px}
 .card p+p{margin-top:8px}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+#code{width:100%;box-sizing:border-box;margin:14px 0;padding:12px 14px;font:700 20px "Saira Semi Condensed",Arial,sans-serif;text-transform:uppercase;border:2px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}
 .card.menu .col{display:grid;gap:9px;margin-top:14px}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0 0;border-top:2px solid var(--line);padding-top:14px}
 .facts span{display:block;font-size:14px}.facts b{font-size:25px;line-height:1.1}

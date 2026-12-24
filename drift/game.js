@@ -18,6 +18,12 @@ const save=(()=>{
 })();
 const persist=()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}};
 if(save.races)persist();
+// Another tab may have saved since this one last looked. Pick that up, so an old tab can't overwrite newer progress.
+function syncSave(){let n=null;try{n=localStorage.getItem(SAVE_KEY);}catch(e){}if(!n||n===JSON.stringify(save))return;
+  try{const s=JSON.parse(n);if(!s||!s.cars||!s.cars[s.cur])return;Object.assign(save,s);}catch(e){return;}
+  cans.forEach(c=>c.g.visible=!save.cans.includes(c.i));refreshCar();if(G.mode==='garage'){GR.sel=save.cur;drawGarage(true);}}
+// Gift codes: only the SHA-256 of each code is kept here, so reading this file doesn't give the code away.
+const GIFTS={'cedeafd285dc7ac6e21661d6c1f605127ca334d781cc14957785368e5344fdd4':'monarch'};
 const isNew=()=>!save.tut&&!save.races;
 function statsOf(car,up={}){const e=up.engine||0,t=up.tires||0,s=up.steer||0,n=up.nitro||0;
   return{hp:Math.round(car.hp*(1+.1*e)),top:car.top*(1+.03*e),acc:car.acc*(1+.07*e),grip:car.grip*(1+.05*t),steer:1+.08*s,nitro:1+.3*n};}
@@ -93,7 +99,8 @@ addEventListener('keydown',e=>{ if(typed(e))return;
 addEventListener('keyup',e=>keys[e.code]=false);
 const clearKeys=()=>{for(const k in keys)keys[k]=false;Object.assign(touch,{x:0,y:0,gas:false,brake:false,hand:false,nitro:false});document.querySelectorAll('#pads .on').forEach(b=>b.classList.remove('on'));};
 addEventListener('blur',clearKeys);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='play'&&!isTest)openPause();});
+addEventListener('storage',e=>{if(e.key===SAVE_KEY)syncSave();});addEventListener('pageshow',e=>{if(e.persisted)syncSave();});addEventListener('focus',syncSave);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncSave();if(document.hidden&&G.mode==='play'&&!isTest)openPause();});
 const isTest=location.hash==='#test';
 function readInput(){ if(forced)return forced; const k=(...a)=>a.some(c=>keys[c]);
   return{gas:k('KeyW','ArrowUp')||touch.gas,brake:k('KeyS','ArrowDown')||touch.brake,hand:k('Space')||touch.hand,nitro:k('ShiftLeft','ShiftRight')||touch.nitro,
@@ -330,7 +337,7 @@ function closeScreen(){ if(G.mode==='garage'){leaveGarage();}G.mode='play';clear
 function openTitle(){G.mode='title';screen(`<div class="title"><div><h1>Drift<br>Town</h1><p>Race bots for Drift Bucks, build your dream car, and explore the island on wheels or on foot.</p></div><div class="row">${isNew()?'<button class="go" data-act="tutorial">Start with the tutorial</button><button data-act="play">Skip to free roam</button>':'<button class="go" data-act="play">Continue</button><button data-act="tutorial">Replay tutorial</button>'}</div></div>`);}
 function openPause(){G.mode='pause';clearKeys();screen(`<div class="shade"><div class="card menu"><h2>Paused</h2><p>${save.wins} ${save.wins===1?'win':'wins'} from ${save.races} ${save.races===1?'race':'races'}. Best drift ${fmt(save.bestDrift)}. Spray cans ${save.cans.length} of ${CANS.length}.</p>
   <div class="col"><button class="go" data-act="resume">Resume</button>${G.race?'<button data-act="restart">Restart race</button><button data-act="leave">Leave race</button>':'<button data-act="map">Map and fast travel</button><button data-act="tutorial">Replay tutorial</button>'}
-  <button data-act="night">Switch to ${save.night?'day':'night'}</button><button data-act="fast">Graphics: ${save.fast?'fastest':'automatic'}</button><button data-act="mute">Sound: ${save.muted?'off':'on'}</button></div>
+  <button data-act="night">Switch to ${save.night?'day':'night'}</button><button data-act="fast">Graphics: ${save.fast?'fastest':'automatic'}</button><button data-act="mute">Sound: ${save.muted?'off':'on'}</button><button data-act="code">Enter a code</button></div>
   <div class="keys">${[['W A S D','Drive or walk'],['Space','Drift, or jump on foot'],['Shift','Nitro, or run on foot'],['F','Get in or out'],['E','Garage and races'],['R','Reset the car'],['M','Map'],['N','Day or night']].map(([k,t])=>`<kbd>${k}</kbd><span>${t}</span>`).join('')}</div></div></div>`);}
 function openRace(R){G.mode='prompt';clearKeys();P.vx=P.vz=P.v=0;const c=carById(save.cur);screen(`<div class="shade"><div class="card"><h2>${R.name}</h2><p>${R.desc}</p><div class="facts"><div><span>Distance</span><b>${(R.len*R.laps/1000).toFixed(1)} km</b></div><div><span>Laps</span><b>${R.laps}</b></div><div><span>Rivals</span><b>5 bots</b></div><div><span>Your best</span><b>${save.best[R.id]?time2(save.best[R.id]):'None yet'}</b></div></div>
   <p class="win" style="margin-top:18px"><i class="coin"></i>${fmt(DIFF[save.diff].prize)} for first place</p><p>You're driving the ${c.name}. Rivals are matched to your car.</p><h3 style="margin:16px 0 8px">Bot difficulty</h3><div class="opts">${Object.entries(DIFF).map(([k,d])=>`<button class="${save.diff===k?'sel':''}" aria-pressed="${save.diff===k}" data-act="diff" data-v="${k}" data-id="${R.id}">${d.name}<small>${price(d.prize)}</small></button>`).join('')}</div><div class="row"><button class="go" data-act="race" data-id="${R.id}">Start race</button><button data-act="resume">Not now</button></div></div></div>`);}
@@ -370,6 +377,11 @@ const ACT={
   play(){if(!save.tut&&isNew()){save.tut=true;persist();}closeScreen();}, resume:closeScreen, pause:openPause, map(){if(G.mode==='pause'||G.mode==='play')openMap();}, tutorial:beginTut, skipTut(){endTut();setWay(null);toast('Tutorial skipped. Replay it any time from the menu.');},
   fast(){save.fast=!save.fast;persist();setLevel(save.fast?4:1);openPause();},
   night(){toggleNight();openPause();}, mute(){save.muted=!save.muted;persist();if(audio.master)audio.master.gain.value=save.muted?0:.5;openPause();},
+  code(){screen(`<div class="shade"><div class="card menu"><h2>Enter a code</h2><p id="codeMsg" aria-live="polite">Type your code, then press Use code.</p><input id="code" aria-label="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><div class="row"><button class="go" data-act="useCode">Use code</button><button data-act="pause">Back</button></div></div></div>`);$('code').focus();$('code').onkeydown=e=>{if(e.key==='Enter')ACT.useCode();};},
+  async useCode(){const say=t=>{const m=$('codeMsg');if(m)m.textContent=t;},t=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!t)return say('Type your code first.');
+    let id;try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));id=GIFTS[[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')];}catch(e){return say("This browser can't check codes.");}
+    if(!id)return say("That code didn't work. Check each letter and try again.");const c=carById(id),had=save.cars[id];
+    if(!had)save.cars[id]={up:{},look:defaultLook(c)};save.cur=id;persist();refreshCar();audio.tune([660,880,1175]);say(had?`You already own the ${c.name}. You're driving it now.`:`The ${c.name} is yours, and you're driving it now.`);},
   diff(d){save.diff=d.v;persist();openRace(roadById(d.id));},
   race(d){startRace(roadById(d.id));if(G.way&&G.way.R===G.race.R)setWay(null);}, again(){startRace(G.race.R);}, restart(){startRace(G.race.R);}, leave(){const R=G.race.R;endRace();closeScreen();const p=roadPoint(R,12,3);warp(p.x,p.z,p.h);}, toGarage(){endRace();travel(GARAGE);openGarage();},
   travel(d){travel(PLACES.find(p=>p.id===d.id));}, way(d){const p=PLACES.find(p=>p.id===d.id);setWay(G.way===p?null:p);closeScreen();},
