@@ -107,3 +107,8 @@ kbd{font:700 15px "Saira Condensed",sans-serif;background:var(--deep);color:#fff
 @media(max-width:760px) and (orientation:portrait){#garage{left:0;top:34%;width:auto}.touch #prompts{left:16px;bottom:184px;transform:none;align-items:flex-start}#garage header{padding-top:10px}#gname p{font-size:16px}}
 @media(max-height:480px){.touch #mini{width:92px;height:92px}#stick{bottom:14px}.touch #dash{bottom:14px;right:190px;width:130px}.touch #prompts{bottom:14px;width:34vw;left:44%}.touch #toast{bottom:120px}#pads{bottom:12px}#pads button{width:68px;height:68px}#pads{grid-template-columns:68px 68px}#tut{top:8px;left:116px;right:auto;width:300px;padding:8px 14px 2px}#tutHead{font-size:20px;margin:0 0 2px}#tutText{font-size:14px;line-height:1.35;margin-bottom:5px}#garage .stat{display:none}#garage header{padding-top:8px}#garage .tabs{margin-top:0}#garage footer{padding:6px 20px 8px}#garage footer button{min-height:44px}.title .row button{font-size:20px;padding:9px 20px}.title p{font-size:17px}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:14px 0}.week div{text-align:center;border:2px solid var(--line);border-radius:8px;padding:4px 0}.week span{display:block;font-size:14px}.week b{font-size:20px;line-height:1.1}.week .on{background:var(--teal);color:#fff;border-color:var(--teal)}.week .now{border-color:var(--ink)}
+.pin.air{background:#1f5f8f}.pin.job{background:#c9620f}.pin.ferris{background:#c23a7c}.places>[data-act=isleMap]{margin:4px 0 8px}
+#dash.air{width:auto}#dash.air .nos{display:none}#dash.air #gear{width:auto;padding:0 8px;font-size:19px;white-space:nowrap}
+@media(max-height:480px){.touch #dash.air #gear{display:none}}
