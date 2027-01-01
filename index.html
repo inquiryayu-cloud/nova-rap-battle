@@ -467,16 +467,18 @@ function musicPage(){page('Song music');const box=el('div');box.className='scrol
 // --- The bot listens to a music file: hear() measures how hard each moment hits, findBeat() gets the speed and first beat, makeNotes() places arrows on the strongest hits
 const KEYS=45,KEY0=131,FR=22050,HOP=256,WIN=1024,FPS=FR/HOP,rest=()=>new Promise(r=>setTimeout(r));
 async function hear(file,tell){const ctx=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,FR),buf=await ctx.decodeAudioData(await file.arrayBuffer());
- const len=Math.min(buf.length,FR*900),pcm=new Float32Array(len+WIN);for(let c=0;c<buf.numberOfChannels;c++){const q=buf.getChannelData(c);for(let i=0;i<len;i++)pcm[i+WIN/2]+=q[i]/buf.numberOfChannels}
+ const len=Math.min(buf.length,FR*900),pcm=new Float32Array(len+WIN),pcr=new Float32Array(len+WIN);pcm.set(buf.getChannelData(0).subarray(0,len),WIN/2);pcr.set(buf.getChannelData(buf.numberOfChannels>1?1:0).subarray(0,len),WIN/2);const mid2=new Float32Array(WIN/2);
  const N=len/HOP|0,env=new Float32Array(N),low=new Float32Array(N),loud=new Float32Array(N),tint=new Float32Array(N),re=new Float32Array(WIN),im=new Float32Array(WIN),bits=Math.log2(WIN),rev=new Uint16Array(WIN),hann=new Float32Array(WIN),co=new Float32Array(WIN/2),si=new Float32Array(WIN/2);
  for(let i=0;i<WIN;i++){let v=0;for(let b=0;b<bits;b++)if(i>>b&1)v|=1<<bits-1-b;rev[i]=v;hann[i]=.5-.5*Math.cos(2*Math.PI*i/WIN)}for(let i=0;i<WIN/2;i++){co[i]=Math.cos(2*Math.PI*i/WIN);si[i]=-Math.sin(2*Math.PI*i/WIN)}
  let old=new Float32Array(WIN/2),mag=new Float32Array(WIN/2);
  // sing[f*KEYS+k]: how clearly the note k (semitones up from KEY0 Hz) sounds at moment f. Drums and hiss raise every note alike, so the middle value is taken away
  const sing=new Float32Array(N*KEYS),peaks=Array.from({length:KEYS},(_,k)=>[1,2,3,4].map(m=>KEY0*2**(k/12)*m*WIN/FR)),sortK=new Float32Array(KEYS);
- for(let f=0;f<N;f++){if(f%1500==0){tell(f/N);await rest()}let e=0;for(let i=0;i<WIN;i++){const v=pcm[f*HOP+i];e+=v*v;re[rev[i]]=v*hann[i];im[i]=0}
+ for(let f=0;f<N;f++){if(f%1500==0){tell(f/N);await rest()}let e=0;for(let i=0;i<WIN;i++){const v=pcm[f*HOP+i],u=pcr[f*HOP+i];e+=(v+u)*(v+u)/4;re[rev[i]]=v*hann[i];im[rev[i]]=u*hann[i]}
   for(let z=2;z<=WIN;z*=2){const h=z/2,st=WIN/z;for(let i=0;i<WIN;i+=z)for(let j=0;j<h;j++){const c=co[j*st],q=si[j*st],a=i+j,b=a+h,tr=re[b]*c-im[b]*q,ti=re[b]*q+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}
-  let sum=0,lo=0,up=0,at=0;for(let k=1;k<400;k++){const m=mag[k]=Math.log1p(20*Math.hypot(re[k],im[k])/WIN*4),g=m-old[k];if(g>0){sum+=g;if(k<8)lo+=g;up+=g*Math.log(k);at+=g}}
-  for(let k=0;k<KEYS;k++){let v=0;for(let m=0;m<4;m++){const q=peaks[k][m],i=q|0;v+=(mag[i]+(mag[i+1]-mag[i])*(q-i))*[1,.8,.6,.45][m]}sortK[k]=sing[f*KEYS+k]=v}sortK.sort();const mid=sortK[KEYS>>1];for(let k=0;k<KEYS;k++)sing[f*KEYS+k]=Math.max(0,sing[f*KEYS+k]-mid);
+  let sum=0,lo=0,up=0,at=0;for(let k=1;k<400;k++){const z=WIN-k,a=(re[k]+re[z])/2,b=(im[k]-im[z])/2,c=(im[k]+im[z])/2,y=(re[z]-re[k])/2,both=Math.hypot(a+c,b+y)/2,apart=Math.hypot(a-c,b-y)/2;
+   // singers are in the middle of the stereo sound, so what differs between left and right counts less in mid2
+   mid2[k]=Math.sqrt(Math.max(0,both-apart)/WIN*4);const m=mag[k]=Math.log1p(20*both/WIN*4),g=m-old[k];if(g>0){sum+=g;if(k<8)lo+=g;up+=g*Math.log(k);at+=g}}
+  for(let k=0;k<KEYS;k++){let v=0;for(let m=0;m<4;m++){const q=peaks[k][m],i=q|0;v+=(mid2[i]+(mid2[i+1]-mid2[i])*(q-i))*[1,.8,.6,.45][m]}sortK[k]=sing[f*KEYS+k]=v}sortK.sort();const mid=sortK[KEYS>>1];for(let k=0;k<KEYS;k++)sing[f*KEYS+k]=Math.max(0,sing[f*KEYS+k]-mid);
   env[f]=f?sum+lo*6:0;low[f]=f?lo:0;tint[f]=at?up/at:0;loud[f]=Math.sqrt(e/WIN);const t=old;old=mag;mag=t}
  // take away the local average so quiet and loud parts both show their hits
  const out=new Float32Array(N),W=Math.round(FPS*.4);let run=0;for(let i=0;i<Math.min(W,N);i++)run+=env[i];for(let i=0;i<N;i++){if(i+W<N)run+=env[i+W];if(i-W-1>=0)run-=env[i-W-1];out[i]=Math.max(0,env[i]-run/(Math.min(N,i+W+1)-Math.max(0,i-W)))}
@@ -493,11 +495,22 @@ function findBeat(h){const{env,low,loud,N}=h,top=Math.max(...[0,1,2,3,4,5,6,7].m
  let mx=0;for(const v of loud)if(v>mx)mx=v;const begin=loud.findIndex(v=>v>mx*.06),k0=bass.indexOf(Math.max(...bass));let k=k0;while(w[1]+k*L<begin-4)k+=4;
  return{bpm:fine,off:Math.max(0,Math.round((w[1]+k*L)/FPS*1000)),loudest:mx}}
 // a beep is a note that suddenly gets clear and stays clear for a moment; a chord that just keeps going in the background never jumps, so it isn't one
-function findBeeps(h){const{sing,N}=h,K=KEYS,rise=new Float32Array(N),key=new Uint8Array(N),at=(f,k)=>f<0||f>=N||k<0||k>=K?0:sing[f*K+k],was=(f,k)=>Math.max(at(f,k),.8*at(f,k-1),.8*at(f,k+1)); // neighbors count too, or a wobbly voice would look like new beeps
- for(let f=0;f<N;f++){for(let k=2;k<K;k++){const v=Math.min(at(f+2,k),at(f+4,k))-Math.max(was(f-3,k),was(f-4,k))*1.05;if(v>rise[f]){rise[f]=v;key[f]=k}}}
+// the instrumental loops all through the song, even where nobody sings: whatever is there at the same spot of nearly every other loop is backing music,
+// and is taken out. It has to be nearly every one, because singers repeat themselves too
+// tries loops of 2, 4 and 8 bars and keeps the one that explains the song best
+function onlyVoices(h,g){const{sing,N}=h,K=KEYS,bar=FPS*240/g.bpm,key=g.bpm;if(h.voc&&h.vkey==key)return h.voc;let best=null;
+ const pick=new Float32Array(16);for(const bars of[2,4,8]){const P=bar*bars,reps=N/P;if(reps<3.5)continue;const out=new Float32Array(N*K);let left=0;
+  for(let f=0;f<N;f++){const at=[];for(let m=1;at.length<10&&m<=12;m++)for(const w of[-m,m]){const q=Math.round(f+w*P);if(q>=1&&q<N-1&&at.length<10)at.push(q)}
+   const n=at.length;for(let k=0;k<K;k++){const v=sing[f*K+k];if(!v)continue;for(let j=0;j<n;j++){const q=at[j]*K+k;pick[j]=Math.max(sing[q],sing[q-K],sing[q+K])}const z=pick.subarray(0,n).sort(),b=z[(n-1)*.2|0];const u=Math.max(0,v-b*1.15);out[f*K+k]=u;left+=u}}
+  left*=1+.04*Math.log2(bars);if(!best||left<best.left)best={left,out}}
+ h.vkey=key;return h.voc=best?best.out:sing}
+function findBeeps(h,use){const{N}=h,sing=h.sing,clean=use||sing,K=KEYS,rise=new Float32Array(N),key=new Uint8Array(N),at=(f,k)=>f<0||f>=N||k<0||k>=K?0:sing[f*K+k],was=(f,k)=>Math.max(at(f,k),.8*at(f,k-1),.8*at(f,k+1)); // neighbors count too, or a wobbly voice would look like new beeps
+ for(let f=0;f<N;f++){for(let k=2;k<K;k++){if(!clean[Math.min(N-1,f+4)*K+k])continue;let v=Math.min(at(f+2,k),at(f+4,k))-Math.max(was(f-3,k),was(f-4,k))*1.05;
+   // it has to start in the full sound and also still be there once the backing loop is taken out
+   if(use&&v>0)v=Math.min(v,(clean[Math.min(N-1,f+3)*K+k]+clean[Math.min(N-1,f+5)*K+k])/2);if(v>rise[f]){rise[f]=v;key[f]=k}}}
  const tops=[];for(let f=2;f<N-5;f++){let top=rise[f]>0;for(let j=-5;j<=5&&top;j++)if(j&&(rise[f+j]>rise[f]||j<0&&rise[f+j]==rise[f]))top=false;if(top)tops.push(f)}
  if(!tops.length)return[];const big=tops.map(f=>rise[f]).sort((a,b)=>b-a),need=big[Math.min(big.length-1,big.length*.15|0)]*.4,out=[];
- for(const f of tops){if(rise[f]<need)continue;let k=key[f];for(let j=2;j<K;j++)if(at(f+4,j)+at(f+5,j)-at(f-4,j)*2>at(f+4,k)+at(f+5,k)-at(f-4,k)*2)k=j;const full=at(f+4,k);let e=f+4;while(e<N&&e-f<FPS*6&&Math.max(at(e,k),at(e+1,k),at(e+2,k))>full*.55)e++;
+ for(const f of tops){if(rise[f]<need)continue;let k=key[f];if(!use)for(let j=2;j<K;j++)if(at(f+4,j)+at(f+5,j)-at(f-4,j)*2>at(f+4,k)+at(f+5,k)-at(f-4,k)*2)k=j;const full=at(f+4,k);let e=f+4;while(e<N&&e-f<FPS*6&&Math.max(at(e,k),at(e+1,k),at(e+2,k))>full*.55)e++;
   let s=f-4;while(s<f+3&&at(s,k)-at(f-5,k)<(full-at(f-5,k))*.45)s++;out.push({f:s,k,len:e-s,v:rise[f]})}return out}
 // who sings each beep: the low voice is the enemy, the high voice is you. Single beeps can be high or low for either singer,
 // so it looks for the split that fits whole phrases: changing singer costs something, less every two beats or after a rest. null if there's only one voice
@@ -509,7 +522,7 @@ function voices(line,bar){const ks=line.map(q=>q.k).sort((a,b)=>a-b),avg=a=>a.re
  // two real singers sit well apart; one singer's own highs and lows don't
  const spread=Math.sqrt(line.reduce((a,q,i)=>a+(q.k-(side[i]?hi:lo))**2,0)/line.length);return hi-lo<4||hi-lo<spread*1.6?null:side}
 // arrows on the song's beeps: pitch picks the arrow (low left, high right) and long beeps become holds
-function beepNotes(h,g,lvl){const list=findBeeps(h);if(list.length<8)return null;const o=g.off/1000*FPS;let bpm=g.bpm,H=30/bpm*FPS;
+function beepNotes(h,g,lvl,mode){const list=findBeeps(h,mode===false?null:onlyVoices(h,g));if(list.length<8)return null;const o=g.off/1000*FPS;let bpm=g.bpm,H=30/bpm*FPS;
  // many beeps between the rows means quick singing, so use a grid twice as fine
  const near=list.map(q=>Math.round((q.f-o)/H*2)),quick=lvl>1&&bpm<=150&&near.filter(v=>v&1).length>list.length*.1,z=quick?2:1;bpm*=z;H/=z;const rows=new Map();
  for(const q of list){const y=Math.round((q.f-o)/H);if(y<0||y>1979)continue;const p=rows.get(y);if(!p||q.v>p.v)rows.set(y,{...q,y})}
