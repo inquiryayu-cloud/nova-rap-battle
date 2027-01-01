@@ -32,6 +32,8 @@ body{height:100dvh;overflow:hidden}#pad{grid-template-columns:repeat(4,minmax(0,
 #ui .scroll>label{flex:none;display:flex;align-items:center;gap:8px;text-align:left}#ui label span{width:64px}#ui .scroll>h2{flex:none;margin:8px 0 2px;font-size:19px;text-align:left}
 .welcome{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;font-size:20px;line-height:1.3}.welcome>*{flex:none!important}.welcome>:first-child{margin-top:auto!important}.welcome>:last-child{margin-bottom:auto}.welcome img{height:min(220px,32vh);object-fit:contain}#ui .welcome button{min-height:60px;font-size:24px}#ui .welcome .main{background:#ffe14d}#ui .welcome input{font-size:24px;text-align:center;padding:12px}
 @media(max-height:520px){.welcome{gap:8px}.welcome img{display:none}#ui .welcome button{min-height:50px}}
+#ui .pick{flex:none;position:relative;display:grid!important;place-items:center;min-height:52px;border-radius:8px;background:#5cf27a;color:#160d2b;font-size:20px;box-shadow:inset 0 -6px 0 #0004,inset 0 3px 0 #fff6}#ui .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}#ui .pick:focus-within{outline:3px solid #fff}
+.link{flex:none;color:#7ff0ff;font-size:18px;padding:8px 0;text-align:left}.set{flex:none;display:flex;flex-direction:column;gap:6px}#ui .set h2{margin:8px 0 2px;font-size:19px;text-align:left}#ui .set label{display:flex;align-items:center;gap:8px;text-align:left}#ui .set label span{width:130px;flex:none}#ui .row .mname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px}.g.on{background:#ffe14d88;border-radius:8px}#ui .keysrow button{min-height:64px;font-size:30px;touch-action:none}
 .who{align-items:center;text-align:left;font-size:18px}.who span{flex:1;min-width:0;overflow-wrap:anywhere}#ui .who button{flex:none;font-size:17px;min-height:44px}
 </style><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap" rel="stylesheet"></head><body>
 <canvas id="c" width="1200" height="1280"></canvas>
@@ -60,6 +62,26 @@ let ghost=true,down=false,skullFit=false,touchOn=true;try{touchOn=localStorage.t
 let ev=0,evT=0,spd=360,taunt='',tauntT=0,best=0,combo=0,cheer='',cheerT=0,punchT=0,held,A,state='menu',t0,notes,punches,hp,score,pose='idle',poseT=0,bot=0,botT=0,dodgeT=0,msg='',msgT=0,beat,loseWhy;
 const now=()=>A?A.currentTime-t0:0;
 function tone(f,d,type,v,at){const o=A.createOscillator(),g=A.createGain();at=at||A.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,at);g.gain.exponentialRampToValueAtTime(.001,at+d);o.connect(g);g.connect(A.destination);o.start(at);o.stop(at+d)}
+// Real music for player-made songs. c.ng is a Newgrounds song code, c.file a music file with no code; c.off is where row 1 starts, in ms.
+// Newgrounds doesn't let other sites play its files, so the player downloads the song there and picks the file once; it is kept on this device under its code.
+// While music plays it is the clock: the game follows M, so arrows stay on the beat even if the song loads slowly.
+const M=new Audio();M.preload='auto';let musKey='',musTry=0,runId=0,musOn=false,musWait=false,musGo=false;
+let musMiss=false;const musId=c=>c?c.file?'f'+c.file:c.ng?'ng'+c.ng:'':'';
+// phones only let a page start sound from a tap, so the first tap plays a moment of silence on M
+addEventListener('click',()=>{if(!musKey){M.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';M.play().catch(()=>{})}},{once:true,capture:true});
+const MEMFILES=new Map(),fileDb=(mode,fn)=>new Promise((ok,no)=>{const q=indexedDB.open('nova-music',1);q.onupgradeneeded=()=>q.result.createObjectStore('files');q.onerror=()=>no(q.error);q.onsuccess=()=>{const db=q.result,tx=db.transaction('files',mode),v=fn(tx.objectStore('files'));tx.oncomplete=()=>{db.close();ok(v.result)};tx.onerror=tx.onabort=()=>{db.close();no(tx.error)}}});
+async function putFile(k,f){MEMFILES.set(k,f);try{await fileDb('readwrite',o=>o.put(f,k));return true}catch(e){return false}}
+async function getFile(k){if(MEMFILES.has(k))return MEMFILES.get(k);try{return await fileDb('readonly',o=>o.get(k))}catch(e){return null}}
+function dropFile(k){if(!k||[...mine,...friends].some(m=>musId(m)==k))return;MEMFILES.delete(k);try{fileDb('readwrite',o=>o.delete(k)).catch(()=>{})}catch(e){}}
+function trySrc(u){return new Promise(ok=>{const end=v=>{clearTimeout(w);M.removeEventListener('canplay',good);M.removeEventListener('error',bad);ok(v)},good=()=>end(true),bad=()=>end(false),w=setTimeout(bad,15000);M.addEventListener('canplay',good);M.addEventListener('error',bad);M.src=u;M.load()})}
+let blobUrl='';
+async function loadMusic(c){const k=musId(c);if(!k)return false;if(k==musKey&&!M.error&&M.readyState>1)return true;const my=++musTry;M.pause();musKey=k;const f=await getFile(k);if(my!=musTry)return false;
+ if(f){if(blobUrl)URL.revokeObjectURL(blobUrl);const ok=await trySrc(blobUrl=URL.createObjectURL(f));if(my!=musTry)return false;if(ok)return true}musKey='';return false}
+function startMusic(){const run=++runId;M.pause();musOn=musGo=musMiss=false;musWait=!!musId(song.c);if(!musWait)return;
+ loadMusic(song.c).then(ok=>{if(run!=runId)return;musWait=false;t0=A.currentTime+.3;musOn=ok;musMiss=!ok})}
+function syncMusic(){if(musWait){t0=A.currentTime+.3;return}if(!musOn)return;if(state!='play'){M.pause();musOn=false;return}const at=now()-4*B+(song.c.off||0)/1000;
+ if(!musGo){if(at>=0){musGo=true;const run=runId;M.currentTime=at;M.play().catch(()=>{if(run==runId)musOn=false})}return}
+ if(M.paused||M.ended||M.seeking)return;const e=M.currentTime-at;t0-=Math.abs(e)>.25?e:e*.06}
 // 2v2: turns go enemy 1, you, enemy 2, teammate. A note's w says who sings it: 0 enemy 1, 1 you, 2 enemy 2, 3 teammate
 let duo=false,botW=0,hitBy=0,leftLast=0,step=[1,0,1];
 const endB=()=>song.end||(duo?132:100),foe2=()=>cust.foe2==foe()?(cust.foe2+1)%5:cust.foe2,mateId=()=>cust.mate==cust.hero?(cust.mate+1)%8:cust.mate,singer=w=>w==0?EN[foe()]:w==2?EN[foe2()]:w==3?HEROES[mateId()].n:heroName();
@@ -68,7 +90,7 @@ function turnNow(t){if(song.c){const n=notes.find(n=>n.t+n.len>t);return n?n.w:1
 // a custom song has two sides, so each side's groups of notes are dealt out in turn to its two rappers
 function deal(){const g=[0,1].map(()=>({i:-1,from:-99,last:-99}));notes=notes.filter(n=>{const q=g[n.me?1:0];if(n.t-q.last>3*B||n.t-q.from>16*B){q.i++;q.from=n.t}q.last=n.t+n.len;n.w=(n.me?1:0)+(q.i%2?2:0);if(n.w==3)n.me=0;return!(n.x&&n.w!=1)})}
 function start(){if(A)A.close();A=new(window.AudioContext||window.webkitAudioContext)();A.resume();t0=A.currentTime+.3;state='play';hp=50;score=0;beat=0;notes=[];pose='idle';msg='';bot=botT=dodgeT=0;
- B=60/song.bpm;punches=(duo?song.punch.concat(song.punch.map(b=>b+84).filter(b=>b>99&&b<130)):song.punch).map((b,i)=>{const q=((b-4)/8|0)%4;return{t:b*B,done:0,warn:0,by:q==0?0:q==2?1:i%2}});hitBy=leftLast=0;botHit=-9;splashes=[];step=[1,0,1];
+ B=60/song.bpm;punches=(duo?song.punch.concat(song.punch.map(b=>b+84).filter(b=>b>99&&b<130)):song.punch).map((b,i)=>{const q=((b-4)/8|0)%4;return{t:b*B,done:0,warn:0,by:q==0?0:q==2?1:i%2}});hitBy=leftLast=0;botHit=-9;splashes=[];step=[1,0,1];startMusic();
  held=[null,null,null,null];punchT=0;combo=0;best=0;tauntT=0;spd=SPD;ev=Math.random()*4|0;evT=(.3+Math.random()*.3)*endB()*60/song.bpm;tauntT=punchT=cheerT=msgT=dodgeT=poseT=botT=-1;const lvl=song.lv??SONGS.indexOf(song),free=[0,0,0,0];
  for(let turn=0;turn<(duo?16:12);turn++)for(let i=0;i<7;i+=lvl>=2||turn>6?.5:1){const at=4+turn*8+i;if(Math.random()<(lvl==3?0:lvl==2?.1:i%1?.6:.1))continue;
   const count=lvl>=2&&Math.random()<(lvl==3?.5:.3)?2:1;let used=[];
@@ -80,14 +102,14 @@ function start(){if(A)A.close();A=new(window.AudioContext||window.webkitAudioCon
  for(let turn=1;turn<(duo?16:12);turn+=duo?4:2)for(let left=song.deaths||[1,1,2,3][lvl],tries=0;left&&tries<40;tries++){const t=(4+turn*8+1+(Math.random()*12|0)/2)*B,l=Math.random()*4|0;
   if(notes.some(n=>n.l==l&&t>n.t-.45&&t<n.t+n.len+.45))continue;notes.push({t,l,me:1,w:1,done:0,len:0,x:1});left--}
  if(song.c){const N=song.c.notes;punches=N.filter(n=>n[1]==4).map(n=>({t:(4+n[0]/2)*B,done:0,warn:0}));notes=N.filter(n=>n[1]<4).sort((a,b)=>a[0]-b[0]).map(n=>({t:(4+n[0]/2)*B,l:n[1],me:n[3]?0:1,done:0,len:n[2]/2*B,p:n[4]==1,x:n[4]==2}));if(duo){punches.forEach((p,i)=>p.by=i%2);deal()}}}
-function menu(){if(A)A.close();A=null;state='menu';punches=null;msgT=0}
+function menu(){runId++;musOn=musWait=false;M.pause();if(A)A.close();A=null;state='menu';punches=null;msgT=0}
 function pick(i){ui.style.display='none';testing=0;song=SONGS[i];start()}
 function sock(){punchT=now()+.6;hp=Math.min(100,hp+10);score+=1000;tone(90,.4,'square',.4)}
 function release(l){const n=held&&held[l];if(!n)return;held[l]=null;n.hold=0;if(state=='play'&&n.t+n.len-now()>.15){hp-=3;say('Let go too soon!')}else score+=300}
 function die(){state='lose';loseWhy='You hit a death note!';tone(110,.9,'sawtooth',.3);tone(55,1.2,'square',.25)}
 function hit(l){if(state!='play')return;pose=DIR[l];poseT=now()+.35;const n=notes.find(n=>n.me&&!n.x&&!n.done&&n.l==l&&Math.abs(n.t-now())<.18);if(n)addSplash(l,Math.abs(n.t-now())<.08);
  if(!n){const z=notes.find(n=>n.x&&!n.done&&n.l==l&&Math.abs(n.t-now())<.15);if(z){z.done=1;die();return}}
- if(n){n.done=1;const w=(best=Math.max(best,combo+1),{5:'NICE!',10:'AWESOME!',20:'UNSTOPPABLE!',30:'INCREDIBLE!',40:'LEGENDARY!'}[++combo]);if(w){cheer=w;cheerT=now()+1.5}if(n.len){n.hold=1;held[l]=n}score+=(Math.abs(n.t-now())<.08?350:200)*(evOn(0)?2:1);hp=Math.min(100,hp+3);tone([330,392,494,587][l],.22,'square',.09);say(Math.abs(n.t-now())<.08?'Sick!':'Good');if(combo==20){talk(0,'MY CIRCUITS ARE OVERHEATING!');talk(4,'STOP COPYING ME!')};if(Math.abs(n.t-now())<.08&&now()>tauntT+4)talk(2,'BOOOOO! NICE MOVE!');if(n.p){sock();say('POW!')}}else if(!ghost){hp-=2;say('Oops')}}
+ if(n){n.done=1;const w=(best=Math.max(best,combo+1),{5:'NICE!',10:'AWESOME!',20:'UNSTOPPABLE!',30:'INCREDIBLE!',40:'LEGENDARY!'}[++combo]);if(w){cheer=w;cheerT=now()+1.5}if(n.len){n.hold=1;held[l]=n}score+=(Math.abs(n.t-now())<.08?350:200)*(evOn(0)?2:1);hp=Math.min(100,hp+3);musOn?tone(1300,.05,'triangle',.12):tone([330,392,494,587][l],.22,'square',.09);say(Math.abs(n.t-now())<.08?'Sick!':'Good');if(combo==20){talk(0,'MY CIRCUITS ARE OVERHEATING!');talk(4,'STOP COPYING ME!')};if(Math.abs(n.t-now())<.08&&now()>tauntT+4)talk(2,'BOOOOO! NICE MOVE!');if(n.p){sock();say('POW!')}}else if(!ghost){hp-=2;say('Oops')}}
 function dodge(){if(state!='play')return;const p=punches.find(p=>!p.done&&now()>p.t-1&&now()<p.t);if(p){p.done=1;dodgeT=now()+.6;score+=500;say('Dodged!');talk(1,'BLUB BLUB?!');talk(3,'IMPOSSIBLE!!!');talk(4,'STAND STILL, BROTHER!');tone(900,.15,'sine',.2)}}
 const EV=['DOUBLE SCORE!','SLOW MOTION!','COMBO FEVER!','GHOST MODE! 👻'];
 function evOn(i){return state=='play'&&ev==i&&now()>evT&&now()<evT+8}
@@ -196,9 +218,9 @@ const touch={};c.onpointerup=c.onpointercancel=e=>{const l=touch[e.pointerId];if
 c.onpointerdown=e=>{if(state=='play'){if(!touchOn){if(e.pointerType!='touch')return;flipTouch()} // a finger on the stage means a phone, so switch touch back on
  e.preventDefault();const q=c.getBoundingClientRect(),k=Math.min(q.width/600,q.height/640),X=(e.clientX-q.left-(q.width-600*k)/2)/k,l=Math.max(0,Math.min(3,Math.floor((X-12)/144)));touch[e.pointerId]=l;hit(l);return}if(state!='settings'){press();return}const r=c.getBoundingClientRect(),s=Math.min(r.width/600,r.height/640),y=(e.clientY-r.top-(r.height-640*s)/2)/s;if(y>165&&y<237)toggle();else if(y>245&&y<317)flip();else if(y>325&&y<397)dress();else if(y>405&&y<477)flipTouch();else if(y>490&&y<552)home();};
 const KEY={ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3,a:0,s:1,w:2,d:3};
-onkeyup=e=>{if(KEY[e.key]!=null)release(KEY[e.key])};// no long-press menu on the stage and buttons, but text boxes need it for Copy and Paste
+onkeyup=e=>{if(KEY[e.key]!=null){if(ed)ed.up(KEY[e.key]);release(KEY[e.key])}};// no long-press menu on the stage and buttons, but text boxes need it for Copy and Paste
 oncontextmenu=e=>{if(!e.target.closest?.('input,textarea'))e.preventDefault()};
-onkeydown=e=>{if(ui.style.display=='flex'){if(picking&&SONGS[e.key-1])pick(e.key-1);return}if(e.repeat)return;const i=KEY[e.key];if(e.key==' '||i!=null)e.preventDefault();if(e.key=='Escape'){testing?editor():home();return}if(state=='settings'){if(e.key==' '||e.key=='Enter')toggle();return}if(state!='play'){if(e.key==' '||e.key=='Enter')start();return}if(e.key==' ')dodge();else if(i!=null)hit(i)};
+onkeydown=e=>{if(ui.style.display=='flex'){if(ed&&ed.on()&&KEY[e.key]!=null&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();if(!e.repeat)ed.down(KEY[e.key]);return}if(picking&&SONGS[e.key-1])pick(e.key-1);return}if(e.repeat)return;const i=KEY[e.key];if(e.key==' '||i!=null)e.preventDefault();if(e.key=='Escape'){testing?editor():home();return}if(state=='settings'){if(e.key==' '||e.key=='Enter')toggle();return}if(state!='play'){if(e.key==' '||e.key=='Enter')start();return}if(e.key==' ')dodge();else if(i!=null)hit(i)};
 function addSplash(l,sick){if(cust.splash.style=='none'||cust.splash.sick&&!sick)return;splashes.push({l,at:now(),seed:Math.random()*7});if(splashes.length>12)splashes.shift()}
 const splashCol=(l,seed)=>cust.splash.col=='rainbow'?'hsl('+((seed*51+Date.now()/6)%360|0)+',100%,62%)':cust.splash.col||COL[l];
 // one splash at (a,b); p runs from 0 (just hit) to 1 (gone), k is the size
@@ -273,9 +295,9 @@ function team(t,p,punch,pk,fit,lunge){const w=state=='play'?turnNow(t):1,ids=[fo
  const right=me=>{const v=me?step[2]:1-step[2],z=mix(.62,.84,v),bob=Math.abs(Math.sin(t/B*Math.PI+(me?0:1)))*7;x.save();x.translate(mix(532,410,v)+(me?(dodgeT>t?95:0)-lunge*150:0),mix(488,515,v));x.scale(z,z);if(me&&dodgeT>t)x.rotate(.35);if(state=='lose')x.rotate(me?1.4:.12);
   if(me)nova(pk,fit,bob);else{const m=mateId(),d=sing(3),k=d==null?'idle':DIR[d];if(m)rig(HEROES[m],k,bob,cust.looks[5+m]);else nova(k,false,bob,1)}x.restore();return()=>tag(me?player||heroName()+' (you)':HEROES[mateId()].n,mix(530,410,v),v,me?'#ffe14d':'#7ff0ff')};
  const back=1-leftLast,tags=[left(back),right(!you),left(leftLast),right(!!you)];shot=sh;tags.forEach(f=>f())}
-function draw(){requestAnimationFrame(draw);if(pv&&pv.isConnected)preview();const t=state=='play'?now():0;
- if(state=='play'){while(beat*B<t+.1&&t<endB()*B){const at=t0+beat*B;tone(beat%2?180:70,.18,beat%2?'triangle':'sine',.5,at);tone(song.bass[(beat/4|0)%4],.3,'sawtooth',.05,at);beat++}
-  for(const n of notes){if(!n.done&&!n.me&&t>=n.t){n.done=1;bot=n.l;botW=n.w;botHit=t;botT=t+Math.max(.3,n.len);if(n.w==3){score+=100;hp=Math.min(100,hp+.5);tone([330,392,494,587][n.l],.22,'triangle',.14)}else tone([165,196,247,294][n.l]*(n.w==2?.75:1),.22,'sawtooth',.1)}if(!n.done&&n.me&&t>n.t+.18){n.done=1;if(!n.x){hp-=5;say('Miss')}}if(n.hold){pose=DIR[n.l];poseT=t+.1;if(t>=n.t+n.len){n.hold=0;held[n.l]=null;score+=300;addSplash(n.l,true);say('Nice hold!')}}}
+function draw(){requestAnimationFrame(draw);if(pv&&pv.isConnected)preview();if(A&&song.c&&(musOn||musWait))syncMusic();const t=state=='play'?now():0;
+ if(state=='play'){while(beat*B<t+.1&&t<endB()*B){const at=t0+beat*B;if(!musOn){tone(beat%2?180:70,.18,beat%2?'triangle':'sine',.5,at);tone(song.bass[(beat/4|0)%4],.3,'sawtooth',.05,at)}beat++}
+  for(const n of notes){if(!n.done&&!n.me&&t>=n.t){n.done=1;bot=n.l;botW=n.w;botHit=t;botT=t+Math.max(.3,n.len);if(n.w==3){score+=100;hp=Math.min(100,hp+.5);if(!musOn)tone([330,392,494,587][n.l],.22,'triangle',.14)}else if(!musOn)tone([165,196,247,294][n.l]*(n.w==2?.75:1),.22,'sawtooth',.1)}if(!n.done&&n.me&&t>n.t+.18){n.done=1;if(!n.x){hp-=5;say('Miss')}}if(n.hold){pose=DIR[n.l];poseT=t+.1;if(t>=n.t+n.len){n.hold=0;held[n.l]=null;score+=300;addSplash(n.l,true);say('Nice hold!')}}}
   for(const p of punches){if(!p.warn&&t>p.t-1){p.warn=1;tone(1200,.3,'square',.15)}if(!p.done&&t>=p.t){state='lose';hitBy=duo?p.by:0;const f=hitBy?foe2():foe();loseWhy=EN[f]+'’s '+['punch','slime ball','dark matter ball','electric shock','bullet'][f]+' got you'}}
   if(hp<=0){state='lose';loseWhy='You ran out of health'}if(t>endB()*B&&state=='play')state='win'}
  stage(t);const p=punches&&state=='play'&&punches.find(p=>t>p.t-1&&t<p.t+.3),warn=p&&!p.done&&t<p.t;
@@ -292,9 +314,9 @@ function draw(){requestAnimationFrame(draw);if(pv&&pv.isConnected)preview();cons
    if(!n.done&&y<500&&y>-40){if(n.x)skull(X,y,1);else if(n.p){O(X,y,45,COL[n.l]);T('👊',X,y+23,63)}else ar(n.l,X,y,93,n.me?1:n.w==3?.65:.4)}}
   x.globalAlpha=1;splashes=splashes.filter(q=>t<q.at+.45);for(const q of splashes)splash(cust.splash.style,LX[q.l],RY,(t-q.at)/.45,splashCol(q.l,q.seed),SPLASHK[cust.splash.size],q.seed);health(t);T('Score '+score,300,634,22);
   const k=(t/B-4)/8|0,W=duo?turnNow(t):0;if(duo&&t>=4*B){T(W==1?'Your turn!':singer(W)+'’s turn',300,45,30,W==1?'#ffe14d':W==3?'#7ff0ff':'#fff');if(!song.c&&W!=1)T(W==3?CHEER[(k/4|0)%4]:(W?SONGS[foe2()]:song).lines[(k/4|0)%6].replace('Nova',heroName()),300,190,24)}
-  else T(t<4*B?'Get ready!':(song.c?(notes.find(n=>n.t+n.len>t)||{}).me!==0:k%2)?'Your turn!':song.e+'’s turn',300,45,30);
+  else T(musWait?'Loading music…':t<4*B?'Get ready!':(song.c?(notes.find(n=>n.t+n.len>t)||{}).me!==0:k%2)?'Your turn!':song.e+'’s turn',300,45,30);
   if(!duo&&!song.c&&t>4*B&&!(k%2))T(song.lines[k/2%6].replace('Nova',heroName()),300,190,24);
-  if(song.c&&t<4*B){T(song.n,300,185,30,'#ffe14d');if(song.c.artist)T('by '+song.c.artist,300,215,22)}
+  if(song.c&&t<4*B){T(song.n,300,185,30,'#ffe14d');if(song.c.artist)T('by '+song.c.artist,300,215,22);if(song.c.musicBy)T('♫ '+song.c.musicBy,300,243,20);if(musMiss)T('No music yet! Press Menu, then Get music',300,275,22,'#ff9db5')}
   if(t<4*B&&notes.some(n=>n.x)){skull(300,300,1.3);T('Don’t hit death notes!',300,410,38,'#ff6b7d')}
   if(evOn(3)){R(0,0,600,640,'#7b2fd055');T('👻',60,300,70);T('👻',540,230,70)}
   const fev=evOn(2),fc=fev?'hsl('+(t*120%360)+',100%,65%)':'#ffe14d';
@@ -311,7 +333,8 @@ const EN=['Voltz','Gloop','Count Boo','Mega Voltz','Skull Nova'],LV=['Easy','Med
 let testing=0,picking=0,d,who=0,hold=0,start0=null,mine=[];try{mine=JSON.parse(localStorage.mine)||[]}catch(e){}
 function save(){try{localStorage.mine=JSON.stringify(mine);return true}catch(e){return false}}
 function el(tag,text,fn,par){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(fn)n.onclick=fn;(par||ui).appendChild(n);return n}
-function page(title){menu();state='home';testing=picking=0;ui.textContent='';ui.style.display='flex';if(title)el('h1',title)}
+let ed=null;
+function page(title){ed=null;menu();state='home';testing=picking=0;ui.textContent='';ui.style.display='flex';if(title)el('h1',title)}
 function foePic(i){const k=document.createElement('canvas');k.width=200;k.height=180;const old=x;x=k.getContext('2d');x.translate(i?100:85,174);x.scale(.62,.62);shown=i;[voltz,gloop,boo,voltz,evil][i](0,0,null,0);shown=null;x=old;return k.toDataURL()}
 function duoPage(at){page('2v2 battle');duo=true;const box=el('div');box.className='scroll';el('div','Turns: enemy 1, you, enemy 2, your bot teammate. The bot never misses, and it helps your health and score!',null,box).className='note';
  const grid=(t,list,on,fn)=>{el('h2',t,null,box);const g=el('div',null,null,box);g.className='picks heroes';list.forEach(([v,n,pic])=>{const b=el('button',null,()=>{fn(v);saveLook();duoPage(box.scrollTop)},g),i=el('img',null,null,b);i.src=pic(v);i.alt='';b.append(n);if(v==on)b.classList.add('on')})};
@@ -337,7 +360,7 @@ function home(){duo=false;page('Nova rap battle');const who=el('div');who.classN
 const COVERS=['#ff3b4e','#ff8a2b','#ffe14d','#5cf27a','#1d9c92','#38d6ff','#3f6bff','#c86bff','#ff6fb5','#8a5a3c','#f4f4f4','#17131f'],EMOJI=['🎵','🎤','🎸','🥁','🎹','🎧','🔥','⚡','⭐','🌈','🌙','❄️','🤖','👻','💀','👽','🐱','🐶','🦖','🐸','🍕','🍩','⚽','🚀'];
 function art(c,par,big){const n=el('div',c.emoji||'🎵',null,par);n.className='cover'+(big?' big':'');n.style.background=c.cover||'#38d6ff';return n}
 function info(par,title,sub){const n=el('div',title,null,par);n.className='info';el('small',sub,null,n);return n}
-const by=c=>(c.artist?'by '+c.artist+' · ':'');
+const by=c=>(c.artist?'by '+c.artist+' · ':'')+(c.musicBy?'♫ '+c.musicBy+' · ':'');
 // Other players' songs: SHARED ones came inside this file, friends' were added with a code, hidden ids were removed here
 let friends=[],hidden=[];try{friends=JSON.parse(localStorage.friends)||[]}catch(e){}try{hidden=JSON.parse(localStorage.hidden)||[]}catch(e){}
 function keep(){try{localStorage.friends=JSON.stringify(friends);localStorage.hidden=JSON.stringify(hidden);return true}catch(e){return false}}
@@ -345,7 +368,7 @@ function keep(){try{localStorage.friends=JSON.stringify(friends);localStorage.hi
 function clean(c){if(!c||!Array.isArray(c.notes))return null;const int=(v,a,b)=>Number.isInteger(v)?Math.min(b,Math.max(a,v)):a,str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
  const notes=c.notes.slice(0,4000).filter(n=>Array.isArray(n)&&Number.isInteger(n[0])&&n[0]>=0&&n[0]<2000&&[0,1,2,3,4].includes(n[1])).map(n=>[n[0],n[1],int(n[2],0,200),int(n[3],0,1),int(n[4],0,2)]);
  if(!notes.some(n=>n[1]<4&&!n[3]&&n[4]!=2))return null;
- return{id:int(c.id,0,9e15),name:str(c.name,30)||'My song',artist:str(c.artist,24),emoji:str(c.emoji,20)||'🎵',cover:/^#[0-9a-f]{6}$/i.test(c.cover)?c.cover:'#38d6ff',enemy:int(c.enemy,0,EN.length-1),bpm:[90,120,150].includes(c.bpm)?c.bpm:120,level:LV.includes(c.level)?c.level:'Easy',rows:Math.max(64,Math.ceil((Math.max(...notes.map(n=>n[0]+n[2]))+1)/32)*32),notes}}
+ return{id:int(c.id,0,9e15),name:str(c.name,30)||'My song',artist:str(c.artist,24),emoji:str(c.emoji,20)||'🎵',cover:/^#[0-9a-f]{6}$/i.test(c.cover)?c.cover:'#38d6ff',enemy:int(c.enemy,0,EN.length-1),bpm:c.bpm>=40&&c.bpm<=300?Math.round(c.bpm*100)/100:120,ng:int(c.ng,0,99999999),off:int(c.off,0,600000),musicBy:str(c.musicBy,40),level:LV.includes(c.level)?c.level:'Easy',rows:Math.max(64,Math.ceil((Math.max(...notes.map(n=>n[0]+n[2]))+1)/32)*32),notes}}
 function players(){const m=new Map();for(const c of[...SHARED,...friends].map(clean))if(c&&!hidden.includes(c.id)&&!mine.some(o=>o.id==c.id))m.set(c.id,c);return[...m.values()]}
 function encode(c){let t='';for(const b of new TextEncoder().encode(JSON.stringify(clean(c))))t+=String.fromCharCode(b);return'NOVA1:'+btoa(t)}
 function decode(t){try{return clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.slice(6)),v=>v.charCodeAt(0)))))}catch(e){return null}}
@@ -353,6 +376,8 @@ function decode(t){try{return clean(JSON.parse(new TextDecoder().decode(Uint8Arr
 function readCodes(v){return v.split('NOVA1:').slice(1).map(q=>{const run=w=>'NOVA1:'+(w.match(/^[A-Za-z0-9+\/=]*/)||[''])[0];q=q.trimStart();return decode(run(q))||decode(run(q.replace(/[\s\u200b-\u200f\u2060\ufeff]/g,'')))}).filter(Boolean)}
 function share(list,title){page(title);const box=el('div');box.className='scroll';if(list.length==1){const k=el('div',null,null,box);k.className='card';art(list[0],k,1);info(k,list[0].name,by(list[0])+list[0].level)}
  el('div','Send this code to a friend. They open the game, go to Players’ songs and paste it.',null,box).className='note';
+ if(list.some(c=>c.file))el('div','Your music file stays on your device, so friends hear the normal game beat. To let them add the same music, give your song a Newgrounds code.',null,box).className='note';
+ if(list.some(c=>c.ng&&!c.file))el('div','The Newgrounds code goes along too. Your friend taps Get music to download the song and add it.',null,box).className='note';
  const t=el('textarea',null,null,box);t.readOnly=true;t.ariaLabel='Share code';t.value=list.map(encode).join('\n');t.onclick=()=>t.select();
  const b=el('button','Copy code',()=>{const hand=()=>{t.focus();t.select();t.setSelectionRange(0,t.value.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}b.textContent=ok?'Copied!':'Hold the code, then tap Copy'};try{navigator.clipboard.writeText(t.value).then(()=>b.textContent='Copied!',hand)}catch(e){hand()}},box);b.className='wide';el('button','Back',creations)}
 function saveGame(){const all=[...mine.map(clean).filter(Boolean),...players()],data=JSON.stringify(all).replace(/</g,'\\u003c').replace(/\//g,'\\u002f').replace(/\u2028|\u2029/g,' ');
@@ -367,7 +392,8 @@ function playersPage(note){duo=false;page('Players’ songs');const box=el('div'
  el('h2','Songs from other players',null,box);if(!list.length)el('div','None yet. Ask a friend for a code!',null,box).className='note';
  list.forEach(c=>{const k=el('div',null,null,box);k.className='card';art(c,k);info(k,c.name,by(c)+'vs '+EN[c.enemy]+' · '+c.level);const row=el('div',null,null,box);row.className='row';row.style.flex='none';
   el('button','Play',()=>play(c,0),row);el('button','View chart',()=>{d={...JSON.parse(JSON.stringify(c)),id:Date.now()};who=hold=0;start0=null;editor()},row);
-  let sure=0;const del=el('button','Remove',()=>{if(sure++){friends=friends.filter(f=>f.id!=c.id);hidden.push(c.id);keep();playersPage()}else del.textContent='Tap again'},row)});
+  if(c.ng)el('button','Get music',()=>getMusic(c,()=>playersPage()),row);
+  let sure=0;const del=el('button','Remove',()=>{if(sure++){friends=friends.filter(f=>f.id!=c.id);dropFile(musId(c));hidden.push(c.id);keep();playersPage()}else del.textContent='Tap again'},row)});
  if(mine.length||list.length){el('h2','Share the whole game',null,box);
   if(self===top){el('div','Save a new index.html with your songs and all the songs above inside. Everyone who opens that file sees them.',null,box).className='note';const b=el('button','Save game with all songs',()=>{b.textContent='Saved with '+saveGame()+' songs!'},box);b.className='wide'}
   else el('div','To save a game file with everyone’s songs inside, open the downloaded game or the GitHub page. Saving files doesn’t work here.',null,box).className='note'}
@@ -391,27 +417,83 @@ function coverPage(){page('Song cover');const box=el('div');box.className='scrol
  const bar=el('div');bar.className='row';el('button','Back',()=>d.notes.length?editor():home(),bar);el('button','Next: place notes',()=>editor(),bar);show()}
 function play(c,test){ui.style.display='none';testing=test;const last=Math.max(...c.notes.map(n=>n[0]+n[2]));song={n:c.name,e:EN[c.enemy],bpm:c.bpm,bg:['#24124a','#0f3a2a','#090d2e','#3a0610','#1c1226'][c.enemy],col:'#fff',bass:[98,98,117,87],punch:[],lines:[],c,end:6+last/2};start()}
 function select(par,list,val,fn){const q=el('select',null,null,par);list.forEach(([v,t])=>el('option',t,null,q).value=v);q.value=val;q.onchange=()=>fn(+q.value)}
+const ngCode=v=>{const m=/audio\/(?:listen|download)\/(\d{1,8})(?!\d)/.exec(v)||/^\s*#?(\d{1,8})\s*$/.exec(v);return m?+m[1]:0};
+const musicName=c=>c.file?c.fname||'your file':c.ng?'Newgrounds '+c.ng:'';
+const songPage=(id,t,par)=>{const a=el('a',t,null,par);a.href='https://www.newgrounds.com/audio'+(id?'/listen/'+id:'');a.target='_blank';a.rel='noopener';a.className='link';return a};
+// a button that picks a music file; done(file) runs when one is chosen
+function filePick(text,par,say2,done){const l=el('label',null,null,par);l.className='pick';el('b',text,null,l);const f=el('input',null,null,l);f.type='file';f.accept='audio/*,.mp3,.m4a,.ogg,.wav';f.ariaLabel=text;
+ f.onchange=()=>{const v=f.files[0];f.value='';if(!v)return;if(v.size>6e7){say2('That file is too big. Pick one under 60 MB.');return}done(v)};return l}
+// keeps a picked file under its key and checks that it plays
+async function keepMusic(c,v,say2){say2('Loading…');const k=musId(c),old=await getFile(k),kept=await putFile(k,v);musKey='';if(await loadMusic(c)){say2('Music ready!'+(kept?'':' It couldn’t be saved on this device, so it will be gone when you close the game.'));return true}
+ if(old)await putFile(k,old);else dropFile(k);say2('That file won’t play. Try an MP3.');return false}
+// for songs that came with a code but whose music isn't on this device yet
+function getMusic(c,back){page('Get the music');const box=el('div');box.className='scroll';const k=el('div',null,null,box);k.className='card';art(c,k);info(k,c.name,by(c)+'Newgrounds '+c.ng);
+ el('div','1. Open the song’s page and download the song. If there’s no download button, the musician doesn’t share it.',null,box).className='note';songPage(c.ng,'Open song '+c.ng+' on Newgrounds',box);
+ el('div','2. Come back and pick the file. You only do this once.',null,box).className='note';const st=el('div','');const say2=t=>st.textContent=t;filePick('Pick the downloaded song',box,say2,async v=>{if(await keepMusic(c,v,say2)&&box.isConnected)pl.style.display=''});
+ st.className='note';st.style.color='#ffe14d';st.setAttribute('role','status');box.appendChild(st);const pl=el('button','Play song',()=>play(c,0),box);pl.className='wide';pl.style.cssText='background:#ffe14d;display:none';
+ getFile(musId(c)).then(f=>{if(f&&box.isConnected&&!st.textContent){say2('You already have this music.');pl.style.display=''}});el('button','Back',back)}
+function musicPage(){page('Song music');const box=el('div');box.className='scroll';const note=(t,p)=>{const n=el('div',t,null,p||box);n.className='note';return n};
+ note('1. Find a song on Newgrounds and type its code: the number at the end of its link.');
+ const r1=el('div',null,null,box);r1.className='row';r1.style.flex='none';const q=el('input',null,null,r1);q.placeholder='Code or link';q.ariaLabel='Newgrounds code or link';q.autocomplete='off';q.value=d.ng||'';
+ const add=el('button','Use code',()=>useCode(),r1);add.style.flex='none';const a=songPage(0,'Find music on Newgrounds',box);
+ note('2. Download the song from its page, then pick the file here. You only do this once per song. You can also pick your own music without a code.');
+ filePick('Pick the music file',box,t=>say2(t),async v=>{const typed=ngCode(q.value),named=/^(\d{3,8})_/.exec(v.name),id=typed||(named?+named[1]:0);stop();const next={ng:id,file:id?0:Date.now(),fname:v.name.slice(0,40)},old=musId(d);if(await keepMusic(next,v,say2)){Object.assign(d,next);if(old!=musId(d))dropFile(old);if(box.isConnected){if(id)q.value=id;links();controls()}}});
+ const st=note('');st.style.color='#ffe14d';st.setAttribute('role','status');const say2=t=>st.textContent=t,set=el('div',null,null,box);set.className='set';
+ function links(){const id=ngCode(q.value);a.href='https://www.newgrounds.com/audio'+(id?'/listen/'+id:'');a.textContent=id?'Open song '+id+' to download it':'Find music on Newgrounds'}q.oninput=links;links();
+ async function useCode(){const id=ngCode(q.value);if(!id){say2('Type the number from the song’s link, like 123456.');return}stop();const next={ng:id,file:0,fname:''};
+  if(await loadMusic(next)){const old=musId(d);Object.assign(d,next);if(old!=musId(d))dropFile(old);if(box.isConnected){say2('Music ready!');controls()}}else say2('You don’t have song '+id+' on this device yet. Open its page, download it, then pick the file.')}
+ let on=false,clicks=true,taps=[],lastBeat=-1,lb;
+ function stop(){on=false;M.pause();if(lb)lb.textContent='▶ Listen'}
+ function loop(){if(!on)return;if(!box.isConnected){on=false;return}if(M.ended){stop();return}const k=Math.floor((M.currentTime-(d.off||0)/1000)/(60/d.bpm)+.02);if(k!=lastBeat){lastBeat=k;if(k>=0&&clicks&&A)tone(k%4?900:1300,.05,'square',.12)}requestAnimationFrame(loop)}
+ function controls(){set.textContent='';if(!musId(d))return;el('h2','3. Match the beat',null,set);note('Press Listen, tap “Tap the beat” along with the song 8 times, then press “First beat is now” on the first strong beat. When it’s right, the clicks land on the beat.',set);
+  const r=el('div',null,null,set);r.className='row';lb=el('button','▶ Listen',async()=>{if(on){stop();return}if(!await loadMusic(d)||!box.isConnected){say2('The music didn’t load. Try again.');return}if(!A)A=new(window.AudioContext||window.webkitAudioContext)();A.resume();try{await M.play()}catch(e){say2('Tap Listen once more.');return}on=true;lastBeat=-1;lb.textContent='■ Stop';loop()},r);lb.style.background='#ffe14d';
+  el('button','⏮ Start over',()=>{M.currentTime=0;lastBeat=-1},r);const cb=el('button','Clicks: ON',()=>{clicks=!clicks;cb.textContent='Clicks: '+(clicks?'ON':'OFF')},r);
+  const num=(label,val,min,max,step,fn)=>{const l=el('label',null,null,set);el('span',label,null,l);const i=el('input',null,null,l);i.type='number';i.inputMode='decimal';i.min=min;i.max=max;i.step=step;i.value=val;i.oninput=()=>{const v=+i.value;if(i.value!==''&&v>=min&&v<=max)fn(v)};return i};
+  const bp=num('Speed (beats per minute)',d.bpm,40,300,.01,v=>d.bpm=v);
+  const tb=el('button','Tap the beat',()=>{if(!on){say2('Press Listen first.');return}const t=M.currentTime;if(taps.length&&(t-taps[taps.length-1]>2||t<taps[taps.length-1]))taps=[];taps.push(t);const n=taps.length-1;tb.textContent=n<3?'Keep tapping…':'Tap the beat';if(n>=3){const v=Math.round(60*n/(t-taps[0]));if(v>=40&&v<=300){d.bpm=v;bp.value=v}}},set);tb.className='wide';
+  const of=num('First beat (seconds)',(d.off||0)/1000,0,600,.01,v=>d.off=Math.round(v*1000));
+  el('button','First beat is now',()=>{if(!on){say2('Press Listen first.');return}d.off=Math.min(600000,Math.round(M.currentTime*1000));of.value=d.off/1000;lastBeat=-1},set).className='wide';
+  el('h2','4. Say who made the music',null,set);const l=el('label',null,null,set);el('span','Made by',null,l);const w=el('input',null,null,l);w.maxLength=40;w.placeholder='The musician’s name';w.value=d.musicBy||'';w.oninput=()=>d.musicBy=w.value.trim();note('Each musician on Newgrounds picks their own rules. Check the song’s page to see if you can use it, and always give credit.',set);
+  el('button','Remove music',()=>{stop();const old=musId(d);d.ng=d.off=d.file=0;d.fname=d.musicBy='';dropFile(old);musicPage()},set).className='wide'}
+ if(musId(d)){say2('Loading…');loadMusic(d).then(ok=>{if(!box.isConnected)return;if(ok){say2('Music: '+musicName(d));controls()}else say2('This song’s music isn’t on this device yet. Download it, then pick the file.')})}const bar=el('div');bar.className='row';el('button','Done: place arrows',()=>editor(),bar).style.background='#ffe14d'}
+// The grid is built once and repainted one column at a time, so arrows can be placed while the song plays
 function editor(scroll){page();const top=el('div');top.className='row';const cv=el('button',(d.emoji||'🎵')+' Cover',coverPage,top);cv.style.cssText='flex:none;color:#fff;background:#34373b';const name=el('input',null,null,top);name.value=d.name;name.maxLength=30;name.oninput=()=>d.name=name.value;
- select(top,EN.map((n,i)=>[i,n]),d.enemy,v=>d.enemy=v);select(top,[[90,'Slow'],[120,'Normal'],[150,'Fast']],d.bpm,v=>d.bpm=v);
+ const sp=[[90,'Slow'],[120,'Normal'],[150,'Fast']];if(!sp.some(v=>v[0]==d.bpm))sp.push([d.bpm,d.bpm+' BPM']);select(top,EN.map((n,i)=>[i,n]),d.enemy,v=>d.enemy=v);select(top,sp,d.bpm,v=>{stop();d.bpm=v});
+ const mr=el('div');mr.className='row';el('button','🎵 '+(musId(d)?musicName(d):'Add music'),musicPage,mr).className='mname';const pb=el('button','▶ Play from here',()=>playing?stop():go(),mr);pb.style.background='#ffe14d';
  const tool=el('div');tool.className='row';
- el('button',who?'Editing: bot’s turn':'Editing: your turn',()=>{who=1-who;if(who&&hold>1)hold=0;start0=null;editor(box.scrollTop)},tool);
- el('button','Placing: '+['tap notes','hold notes','👊 punch notes','💀 death notes'][hold],()=>{hold=(hold+1)%4;if(hold>1)who=0;start0=null;editor(box.scrollTop)},tool);
- const msg=el('div',hold==3?'Tap any arrow box to add a 💀. Hitting it loses the game!':hold==2?'Tap any arrow box to add a 👊.':hold?'Tap where a hold starts, then where it ends.':'Tap a box to add or remove. ! is a punch.');
- const box=el('div');box.className='scroll';
- const head=el('div',null,null,box);head.className='g';['',...AR,'!'].forEach(a=>el('span',a,null,head));
- for(let y=0;y<d.rows;y++){const row=el('div',null,null,box);row.className='g';el('span',y%2?'':y/2+1,null,row);
-  for(let l=0;l<5;l++){const at=d.notes.findIndex(n=>n[1]==l&&(l==4||(n[3]||0)==who)&&y>=n[0]&&y<=n[0]+n[2]),n=d.notes[at];
-   const b=el('button',n?(y==n[0]?(n[4]==2?'💀':n[4]?'👊':l<4?AR[l]:'!'):'│'):'',()=>{
-    if(at>=0)d.notes.splice(at,1);
-    else if(hold==1&&l<4){if(!start0||start0[1]!=l||y<=start0[0]){start0=[y,l];b.textContent='…';msg.textContent='Now tap lower in the same column.';return}
-     d.notes=d.notes.filter(m=>m[1]!=l||(m[3]||0)!=who||m[0]+m[2]<start0[0]||m[0]>y);d.notes.push([start0[0],l,y-start0[0],who])}
-    else d.notes.push([y,l,0,who,l<4&&hold>1?hold-1:0]);
-    start0=null;editor(box.scrollTop)},row);
-   if(n)b.style.background=n[4]==2?'#000':l<4?COL[l]:'#ff3b4e';else if(l<4&&d.notes.some(m=>m[1]==l&&(m[3]||0)!=who&&y>=m[0]&&y<=m[0]+m[2]))b.style.background='#777'}}
- el('button','Make song longer',()=>{d.rows+=32;editor(box.scrollTop)},box);
+ const wb=el('button','',()=>{who=1-who;if(who&&hold>1)hold=0;start0=null;labels()},tool),hb=el('button','',()=>{hold=(hold+1)%4;if(hold>1)who=0;start0=null;labels()},tool),msg=el('div');
+ const box=el('div');box.className='scroll';const head=el('div',null,null,box);head.className='g';['',...AR,'!'].forEach(a=>el('span',a,null,head));const rows=[],cells=[];
+ function addRows(){const fr=document.createDocumentFragment();for(let y=rows.length;y<d.rows;y++){const row=el('div',null,null,fr);row.className='g';el('span',y%2?'':y/2+1,null,row);cells.push([0,1,2,3,4].map(l=>el('button','',()=>place(y,l),row)));rows.push(row)}box.insertBefore(fr,more)}
+ const more=el('button','Make song longer',()=>{if(d.rows<1984){d.rows+=32;addRows()}},box);more.style.flex='none';
+ function paint(l){const on=Array(d.rows),ghost=Array(d.rows);for(const n of d.notes)if(n[1]==l)for(let y=n[0];y<=n[0]+n[2]&&y<d.rows;y++)if(l==4||(n[3]||0)==who)on[y]??=n;else ghost[y]=1;
+  for(let y=0;y<d.rows;y++){const n=on[y],b=cells[y][l],t=n?y==n[0]?n[4]==2?'💀':n[4]?'👊':l<4?AR[l]:'!':'│':start0&&start0[0]==y&&start0[1]==l?'…':'',c=n?n[4]==2?'#000':l<4?COL[l]:'#ff3b4e':l<4&&ghost[y]?'#777':'';if(b.textContent!=t)b.textContent=t;if(b.dataset.c!=c){b.dataset.c=c;b.style.background=c}}}
+ function labels(){wb.textContent=who?'Editing: bot’s turn':'Editing: your turn';hb.textContent='Placing: '+['tap notes','hold notes','👊 punch notes','💀 death notes'][hold];hint();for(let l=0;l<5;l++)paint(l)}
+ function hint(){msg.textContent=playing?'Tap the arrows below (or your keyboard) to the music!':hold==3?'Tap any arrow box to add a 💀. Hitting it loses the game!':hold==2?'Tap any arrow box to add a 👊.':hold?'Tap where a hold starts, then where it ends.':'Tap a box to add or remove. ! is a punch.'}
+ const find=(y,l)=>d.notes.findIndex(n=>n[1]==l&&(l==4||(n[3]||0)==who)&&y>=n[0]&&y<=n[0]+n[2]);
+ function place(y,l){const at=find(y,l);if(at>=0)d.notes.splice(at,1);
+  else if(hold==1&&l<4){if(!start0||start0[1]!=l||y<=start0[0]){const o=start0;start0=[y,l];if(o)paint(o[1]);paint(l);msg.textContent='Now tap lower in the same column.';return}
+   d.notes=d.notes.filter(m=>m[1]!=l||(m[3]||0)!=who||m[0]+m[2]<start0[0]||m[0]>y);d.notes.push([start0[0],l,y-start0[0],who])}
+  else d.notes.push([y,l,0,who,l<4&&hold>1?hold-1:0]);
+  const o=start0;start0=null;if(o)paint(o[1]);paint(l);hint()}
+ // playback: row y sounds at y half-beats after the first beat
+ let playing=false,music=false,e0=0,cur=-1,turn=0;const H=()=>30/d.bpm,pos=()=>music?M.currentTime-(d.off||0)/1000:A?A.currentTime-e0:0;
+ function stop(){turn++;playing=false;M.pause();pb.textContent='▶ Play from here';keys.style.display='none';if(rows[cur])rows[cur].classList.remove('on');cur=-1;down2.fill(null);hint()}
+ async function go(){const my=++turn,from=Math.max(0,rows.findIndex(r=>r.offsetTop+r.offsetHeight>box.scrollTop+rows[0].offsetTop));playing=true;start0=null;if(!A)A=new(window.AudioContext||window.webkitAudioContext)();A.resume();music=false;
+  if(musId(d)){pb.textContent='Loading…';const ok=await loadMusic(d);if(my!=turn||!box.isConnected)return;if(ok){M.currentTime=(d.off||0)/1000+from*H();try{await M.play();music=true}catch(e){}if(my!=turn||!box.isConnected)return}}
+  if(!music)e0=A.currentTime+.15-from*H();pb.textContent='■ Stop';keys.style.display='';labels();if(musId(d)&&!music)msg.textContent='This song’s music isn’t on this device, so this is the normal game beat.';tick()}
+ function tick(){if(!playing||!box.isConnected)return;if(music?M.ended:cur>=d.rows-1){stop();return}const y=Math.floor(pos()/H()+.02);
+  if(y!=cur){if(rows[cur])rows[cur].classList.remove('on');cur=y;if(music&&y>d.rows-12&&d.rows<1984){d.rows+=32;addRows()}
+   if(rows[y]){rows[y].classList.add('on');box.scrollTop=rows[y].offsetTop-rows[0].offsetTop-box.clientHeight*.35;
+    if(!music&&y%2==0){const b=y/2;tone(b%2?180:70,.18,b%2?'triangle':'sine',.5);tone([98,98,117,87][(b/4|0)%4],.3,'sawtooth',.05)}
+    if(d.notes.some(n=>n[0]==y&&n[1]<4&&n[4]!=2&&fresh!=n))tone(1300,.05,'triangle',.14)}}requestAnimationFrame(tick)}
+ // tapping along drops a note on the nearest row; in hold mode, keep pressing to make it longer
+ const down2=[null,null,null,null];let fresh=null;
+ const live={on:()=>playing,down(l){if(!playing)return;const y=Math.round(pos()/H());if(y<0||y>=d.rows||find(y,l)>=0)return;const n=[y,l,0,who,hold>1?hold-1:0];d.notes.push(n);down2[l]=fresh=n;paint(l)},
+  up(l){const n=down2[l];down2[l]=null;if(!n||!playing||hold!=1)return;const y=Math.min(d.rows-1,Math.round(pos()/H()));if(y>n[0]&&!d.notes.some(m=>m!=n&&m[1]==l&&(m[3]||0)==n[3]&&m[0]>n[0]&&m[0]<=y)){n[2]=y-n[0];paint(l)}}};ed=live;
+ const keys=el('div');keys.className='row keysrow';keys.style.display='none';AR.forEach((a,l)=>{const b=el('button',a,null,keys);b.ariaLabel='Place '+DIR[l];b.style.background=COL[l];b.onpointerdown=e=>{e.preventDefault();live.down(l)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>live.up(l)});
  const bar=el('div');bar.className='row';const ok=()=>d.notes.some(n=>n[1]<4&&!n[3]&&n[4]!=2)||(msg.textContent='Add at least one arrow on your turn first!',false);
  el('button','Back',home,bar);el('button','Test',()=>ok()&&play(d,1),bar);el('button','Publish',()=>ok()&&publish(),bar);
- box.scrollTop=scroll||0}
+ addRows();labels();box.scrollTop=scroll||0;if(musId(d))loadMusic(d)}
 function publish(){page('How hard is it?');LV.forEach(v=>el('button',v,()=>{const c={...d,level:v,name:d.name.trim()||'My song',artist:(d.artist||'').trim()},i=mine.findIndex(m=>m.id==c.id);if(i<0)mine.push(c);else mine[i]=c;const good=save();songs(c.id);if(!good)el('div','Could not save on this device.')}));el('button','Back to editor',()=>editor())}
 const TINTS=['','#ff8f8f','#ffc078','#ffe66b','#9cf29c','#7fe3ff','#9db4ff','#d9a3ff','#ffa6d6','#c9a07a','#aeb6c0'],HATS=['','👑','🎩','🎓','🎀','🌸','🔥','⭐','🦄','🍕','🎧','🐸'],SETS=[BASE,['#ff6fb5','#ffb3d9','#b28dff','#ffe14d'],['#d7f5ff','#8fd8ff','#4aa8ff','#2f5fe0'],['#ffe14d','#ffa02e','#ff5a2e','#c4142e'],['#39ff88','#00e5ff','#ff2fd0','#f6ff3d'],['#f4f4f4','#bfc4cc','#878e99','#565c66']];
 function customize(at){page('Customize');const go=()=>{saveLook();customize(box.scrollTop)},tabs=el('div');tabs.className='row';['Play as','Enemies','Arrows','Splashes'].forEach((t,i)=>{const b=el('button',t,()=>{tab=i;customize()},tabs);b.style.cssText='font-size:min(20px,4.3vw);padding:4px 2px;min-width:0';if(tab==i)b.style.background='#ffe14d'});
@@ -437,8 +519,8 @@ function customize(at){page('Customize');const go=()=>{saveLook();customize(box.
  const bar=el('div');bar.className='row';el('button','Back',home,bar);let sure=0;const z=el('button','Reset all',()=>{if(sure++){cust=plain();setArrows();go()}else z.textContent='Tap again'},bar);box.scrollTop=at||0}
 function creations(){page('My creations');const box=el('div');box.className='scroll';if(!mine.length)el('div','No songs yet. Make one in Song creator.',null,box);
  mine.forEach((c,i)=>{const card=el('div',null,null,box);card.className='card';art(c,card);info(card,c.name,by(c)+c.level);const row=el('div',null,null,box);row.className='row';
-  el('button','Play',()=>play(c,0),row);el('button','Edit',()=>{d=JSON.parse(JSON.stringify(c));start0=null;editor()},row);el('button','Share',()=>share([c],'Share song'),row);
-  let sure=0;const del=el('button','Delete',()=>{if(sure++){mine.splice(i,1);save();creations()}else del.textContent='Tap again'},row)});
+  el('button','Play',()=>play(c,0),row);el('button','Edit',()=>{d=JSON.parse(JSON.stringify(c));start0=null;editor()},row);el('button','Share',()=>share([c],'Share song'),row);if(c.ng&&!c.file)el('button','Get music',()=>getMusic(c,creations),row);
+  let sure=0;const del=el('button','Delete',()=>{if(sure++){mine.splice(i,1);save();dropFile(musId(c));creations()}else del.textContent='Tap again'},row)});
  const bar=el('div');bar.className='row';el('button','Back',home,bar);if(mine.length>1)el('button','Share all',()=>share(mine,'Share all songs'),bar)}
 welcome();
 draw();
