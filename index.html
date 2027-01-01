@@ -465,14 +465,14 @@ function musicPage(){page('Song music');const box=el('div');box.className='scrol
   el('button','Remove music',()=>{stop();const old=musId(d);d.ng=d.off=d.file=0;d.fname=d.musicBy='';dropFile(old);musicPage()},set).className='wide'}
  if(musId(d)){say2('Loading…');loadMusic(d).then(ok=>{if(!box.isConnected)return;if(ok){say2('Music: '+musicName(d));controls()}else say2('This song’s music isn’t on this device yet. Download it, then pick the file.')})}const bar=el('div');bar.className='row';el('button','Done: place arrows',()=>editor(),bar).style.background='#ffe14d'}
 // --- The bot listens to a music file: hear() measures how hard each moment hits, findBeat() gets the speed and first beat, makeNotes() places arrows on the strongest hits
-const KEYS=36,FR=22050,HOP=256,WIN=1024,FPS=FR/HOP,rest=()=>new Promise(r=>setTimeout(r));
+const KEYS=45,KEY0=131,FR=22050,HOP=256,WIN=1024,FPS=FR/HOP,rest=()=>new Promise(r=>setTimeout(r));
 async function hear(file,tell){const ctx=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,FR),buf=await ctx.decodeAudioData(await file.arrayBuffer());
  const len=Math.min(buf.length,FR*900),pcm=new Float32Array(len+WIN);for(let c=0;c<buf.numberOfChannels;c++){const q=buf.getChannelData(c);for(let i=0;i<len;i++)pcm[i+WIN/2]+=q[i]/buf.numberOfChannels}
  const N=len/HOP|0,env=new Float32Array(N),low=new Float32Array(N),loud=new Float32Array(N),tint=new Float32Array(N),re=new Float32Array(WIN),im=new Float32Array(WIN),bits=Math.log2(WIN),rev=new Uint16Array(WIN),hann=new Float32Array(WIN),co=new Float32Array(WIN/2),si=new Float32Array(WIN/2);
  for(let i=0;i<WIN;i++){let v=0;for(let b=0;b<bits;b++)if(i>>b&1)v|=1<<bits-1-b;rev[i]=v;hann[i]=.5-.5*Math.cos(2*Math.PI*i/WIN)}for(let i=0;i<WIN/2;i++){co[i]=Math.cos(2*Math.PI*i/WIN);si[i]=-Math.sin(2*Math.PI*i/WIN)}
  let old=new Float32Array(WIN/2),mag=new Float32Array(WIN/2);
- // sing[f*KEYS+k]: how clearly the note k (semitones up from 175 Hz) sounds at moment f. Drums and hiss raise every note alike, so the middle value is taken away
- const sing=new Float32Array(N*KEYS),peaks=Array.from({length:KEYS},(_,k)=>[1,2,3,4].map(m=>175*2**(k/12)*m*WIN/FR)),sortK=new Float32Array(KEYS);
+ // sing[f*KEYS+k]: how clearly the note k (semitones up from KEY0 Hz) sounds at moment f. Drums and hiss raise every note alike, so the middle value is taken away
+ const sing=new Float32Array(N*KEYS),peaks=Array.from({length:KEYS},(_,k)=>[1,2,3,4].map(m=>KEY0*2**(k/12)*m*WIN/FR)),sortK=new Float32Array(KEYS);
  for(let f=0;f<N;f++){if(f%1500==0){tell(f/N);await rest()}let e=0;for(let i=0;i<WIN;i++){const v=pcm[f*HOP+i];e+=v*v;re[rev[i]]=v*hann[i];im[i]=0}
   for(let z=2;z<=WIN;z*=2){const h=z/2,st=WIN/z;for(let i=0;i<WIN;i+=z)for(let j=0;j<h;j++){const c=co[j*st],q=si[j*st],a=i+j,b=a+h,tr=re[b]*c-im[b]*q,ti=re[b]*q+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}
   let sum=0,lo=0,up=0,at=0;for(let k=1;k<400;k++){const m=mag[k]=Math.log1p(20*Math.hypot(re[k],im[k])/WIN*4),g=m-old[k];if(g>0){sum+=g;if(k<8)lo+=g;up+=g*Math.log(k);at+=g}}
@@ -494,24 +494,34 @@ function findBeat(h){const{env,low,loud,N}=h,top=Math.max(...[0,1,2,3,4,5,6,7].m
  return{bpm:fine,off:Math.max(0,Math.round((w[1]+k*L)/FPS*1000)),loudest:mx}}
 // a beep is a note that suddenly gets clear and stays clear for a moment; a chord that just keeps going in the background never jumps, so it isn't one
 function findBeeps(h){const{sing,N}=h,K=KEYS,rise=new Float32Array(N),key=new Uint8Array(N),at=(f,k)=>f<0||f>=N||k<0||k>=K?0:sing[f*K+k],was=(f,k)=>Math.max(at(f,k),.8*at(f,k-1),.8*at(f,k+1)); // neighbors count too, or a wobbly voice would look like new beeps
- for(let f=0;f<N;f++){for(let k=0;k<K;k++){const v=Math.min(at(f+2,k),at(f+4,k))-Math.max(was(f-3,k),was(f-4,k))*1.05;if(v>rise[f]){rise[f]=v;key[f]=k}}}
+ for(let f=0;f<N;f++){for(let k=2;k<K;k++){const v=Math.min(at(f+2,k),at(f+4,k))-Math.max(was(f-3,k),was(f-4,k))*1.05;if(v>rise[f]){rise[f]=v;key[f]=k}}}
  const tops=[];for(let f=2;f<N-5;f++){let top=rise[f]>0;for(let j=-5;j<=5&&top;j++)if(j&&(rise[f+j]>rise[f]||j<0&&rise[f+j]==rise[f]))top=false;if(top)tops.push(f)}
  if(!tops.length)return[];const big=tops.map(f=>rise[f]).sort((a,b)=>b-a),need=big[Math.min(big.length-1,big.length*.15|0)]*.4,out=[];
- for(const f of tops){if(rise[f]<need)continue;let k=key[f];for(let j=0;j<K;j++)if(at(f+4,j)+at(f+5,j)-at(f-4,j)*2>at(f+4,k)+at(f+5,k)-at(f-4,k)*2)k=j;const full=at(f+4,k);let e=f+4;while(e<N&&e-f<FPS*6&&Math.max(at(e,k),at(e+1,k),at(e+2,k))>full*.55)e++;
+ for(const f of tops){if(rise[f]<need)continue;let k=key[f];for(let j=2;j<K;j++)if(at(f+4,j)+at(f+5,j)-at(f-4,j)*2>at(f+4,k)+at(f+5,k)-at(f-4,k)*2)k=j;const full=at(f+4,k);let e=f+4;while(e<N&&e-f<FPS*6&&Math.max(at(e,k),at(e+1,k),at(e+2,k))>full*.55)e++;
   let s=f-4;while(s<f+3&&at(s,k)-at(f-5,k)<(full-at(f-5,k))*.45)s++;out.push({f:s,k,len:e-s,v:rise[f]})}return out}
+// who sings each beep: the low voice is the enemy, the high voice is you. Single beeps can be high or low for either singer,
+// so it looks for the split that fits whole phrases: changing singer costs something, less every two beats or after a rest. null if there's only one voice
+function voices(line,bar){const ks=line.map(q=>q.k).sort((a,b)=>a-b),avg=a=>a.reduce((x,y)=>x+y,0)/a.length;let cut=0,top=-1;for(let i=1;i<ks.length;i++)if(ks[i]!=ks[i-1]){const a=ks.slice(0,i),b=ks.slice(i),v=a.length*b.length*(avg(b)-avg(a))**2;if(v>top){top=v;cut=i}}
+ if(!cut)return null;let lo=avg(ks.slice(0,cut)),hi=avg(ks.slice(cut)),side=[];
+ for(let turn=0;turn<6;turn++){const from=[],fit=(q,m)=>(q.k-m)**2/32;let c=[fit(line[0],lo),fit(line[0],hi)];
+  for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],sw=(b.y/bar*2|0)!=(a.y/bar*2|0)?1.5:5,cost=b.y-a.y>bar/4?sw*.7:sw,f=[c[1]+cost<c[0]?1:0,c[0]+cost<c[1]?0:1];from.push(f);c=[Math.min(c[0],c[1]+cost)+fit(b,lo),Math.min(c[1],c[0]+cost)+fit(b,hi)]}
+  let w=c[1]<c[0]?1:0;side=[w];for(let i=from.length-1;i>=0;i--)side.unshift(w=from[i][w]);const L=line.filter((q,i)=>!side[i]),U=line.filter((q,i)=>side[i]);if(Math.min(L.length,U.length)<Math.max(3,line.length*.1))return null;lo=avg(L.map(q=>q.k));hi=avg(U.map(q=>q.k))}
+ // two real singers sit well apart; one singer's own highs and lows don't
+ const spread=Math.sqrt(line.reduce((a,q,i)=>a+(q.k-(side[i]?hi:lo))**2,0)/line.length);return hi-lo<4||hi-lo<spread*1.6?null:side}
 // arrows on the song's beeps: pitch picks the arrow (low left, high right) and long beeps become holds
 function beepNotes(h,g,lvl){const list=findBeeps(h);if(list.length<8)return null;const o=g.off/1000*FPS;let bpm=g.bpm,H=30/bpm*FPS;
  // many beeps between the rows means quick singing, so use a grid twice as fine
  const near=list.map(q=>Math.round((q.f-o)/H*2)),quick=lvl>1&&bpm<=150&&near.filter(v=>v&1).length>list.length*.1,z=quick?2:1;bpm*=z;H/=z;const rows=new Map();
  for(const q of list){const y=Math.round((q.f-o)/H);if(y<0||y>1979)continue;const p=rows.get(y);if(!p||q.v>p.v)rows.set(y,{...q,y})}
  const gap=[2,1,1,1][lvl]*(lvl<2?z:1),line=[];for(const q of[...rows.values()].sort((a,b)=>a.y-b.y)){const p=line[line.length-1];if(p&&q.y-p.y<gap){if(q.v>p.v*1.3)line[line.length-1]=q}else line.push(q)}if(!line.length)return null;
- const T=16*z,start=Math.floor(line[0].y/(8*z))*8*z,turns=new Map(),notes=[];for(const q of line){const t=(q.y-start)/T|0;turns.has(t)?turns.get(t).push(q):turns.set(t,[q])}
- // one singer only would leave you nothing to do, so the two sides always swap every 16 rows, enemy first
+ const T=16*z,start=Math.floor(line[0].y/(8*z))*8*z,parts=[],notes=[],side=voices(line,8*z);
+ // a part is what one singer does in a row, at most 16 rows. With only one voice in the song the two sides take turns, enemy first
+ line.forEach((q,i)=>{const t=(q.y-start)/T|0,bot=side?side[i]?0:1:t%2?0:1,p=parts[parts.length-1];if(p&&p.bot==bot&&p.t==t)p.list.push(q);else parts.push({bot,t,list:[q]})});
  let taps=0;const strong=line.map(q=>q.v).sort((a,b)=>b-a)[line.length*.12|0];let last=-1,same=0;
- [...turns].forEach(([t,part])=>{const bot=t%2?0:1,u=[...new Set(part.map(q=>q.k))].sort((a,b)=>a-b);part.forEach(q=>{let l=u.length>1?Math.round(u.indexOf(q.k)/(u.length-1)*3):Math.min(3,q.k/9|0);if(l==last){if(++same>3){l=(l+1)%4;same=0}}else same=0;last=l;
-   const i=line.indexOf(q),next=line[i+1]?line[i+1].y:1e9,rl=Math.round(q.len/H),stop=start+(t+1)*T-1,long=rl>=3*z&&next-q.y>2?Math.max(0,Math.min(rl-1,next-q.y-1,stop-q.y)):0;
+ parts.forEach(({bot,list:part})=>{const u=[...new Set(part.map(q=>q.k))].sort((a,b)=>a-b);part.forEach(q=>{let l=u.length>1?Math.round(u.indexOf(q.k)/(u.length-1)*3):q.k%4;if(l==last){if(++same>3){l=(l+1)%4;same=0}}else same=0;last=l;
+   const i=line.indexOf(q),next=line[i+1]?line[i+1].y:1e9,rl=Math.round(q.len/H),long=rl>=3*z&&next-q.y>2?Math.max(0,Math.min(rl-1,next-q.y-1)):0;
    notes.push([q.y,l,long,bot,!bot&&!long&&++taps%14==7?1:0]);if(lvl>2&&!long&&q.v>=strong)notes.push([q.y,(l+2)%4,0,bot,0])})});
- return{notes,bpm,turn:[start,T],count:list.length,rows:Math.min(1984,Math.max(64,Math.ceil((line[line.length-1].y+12)/32)*32))}}
+ return{notes,bpm,turn:[start,side?T/2:T],voices:!!side,count:list.length,rows:Math.min(1984,Math.max(64,Math.ceil((line[line.length-1].y+12)/32)*32))}}
 let botEar='beeps';
 function makeNotes(h,g,lvl){const{env,loud,tint,N}=h,H=30/g.bpm*FPS,o=g.off/1000*FPS,rows=[];let end=N-1;while(end>0&&loud[end]<g.loudest*.05)end--;
  for(let y=0;y<1980&&o+y*H<end-2;y++){const c=o+y*H;let v=0,f=Math.round(c);for(let j=Math.round(c-5);j<=c+5;j++)if(j>=0&&j<N&&env[j]>v){v=env[j];f=j}rows.push({y,v:v*(y%8==0?1.25:y%2==0?1.1:.9),f})}
@@ -526,13 +536,13 @@ function makeNotes(h,g,lvl){const{env,loud,tint,N}=h,H=30/g.bpm*FPS,o=g.off/1000
  return{notes,rows:Math.min(1984,Math.max(64,Math.ceil((rows.length+1)/32)*32))}}
 let heard={key:'',h:null};
 async function listen(c,tell){const k=musId(c);if(heard.key!=k){const f=await getFile(k);if(!f)return null;heard={key:k,h:await hear(f,v=>tell('The bot is listening… '+(v*100|0)+'%'))}}tell('The bot is finding the beat…');await rest();await rest();return heard.h}
-function botPage(back){page('Bot makes the song');const box=el('div');box.className='scroll';const k=el('div',null,null,box);k.className='card';const pic=el('img',null,null,k);pic.src=foePic(0);pic.alt='';pic.style.height='90px';info(k,'Voltz is listening!','He finds the beat and places the arrows for you');
+function botPage(back){page('Bot makes the song');const box=el('div');box.className='scroll';const k=el('div',null,null,box);k.className='card';const pic=el('img',null,null,k);pic.src=foePic(0);pic.alt='';pic.style.height='90px';info(k,'Voltz is listening!','Low beeps are for the enemy, high beeps are for you');
  const st=el('div','',null,box);st.className='note';st.style.color='#ffe14d';st.setAttribute('role','status');const say2=t=>st.textContent=t;
  if(!musId(d)){say2('Add a music file first. Then the bot can listen to it.');el('button','🎵 Add music',musicPage,box).className='wide'}
  else{el('div','What should the bot follow?',null,box).className='note';const er=el('div',null,null,box);er.className='row';er.style.flex='none';const es=[['beeps','🎵 Beeps in the song'],['drums','🥁 Drums']].map(([v,t])=>[v,el('button',t,()=>{botEar=v;ears()},er)]),ears=()=>{for(const[v,b]of es){b.style.background=v==botEar?'#ffe14d':'';b.ariaPressed=v==botEar}};ears();el('div','How hard should it be?',null,box).className='note';let busy=false,sure=-1;const bs=LV.map((v,i)=>{const b=el('button',v,async()=>{if(busy)return;if(d.notes.length&&sure!=i){sure=i;bs.forEach((q,j)=>q.textContent=j==i?'Tap again: '+v:LV[j]);say2('This replaces the '+d.notes.length+' arrows you have now.');return}
    busy=true;bs.forEach(q=>q.disabled=true);let h=null,g=null,bad='The bot couldn’t find a beat in this music. Try a song with drums, or place the arrows yourself.';try{h=await listen(d,say2);if(h)g=findBeat(h);else bad='This song’s music isn’t on this device yet. Add the file first.'}catch(e){bad='The bot couldn’t read that file. Try an MP3.'}
    if(!box.isConnected)return;const m=g&&(botEar=='beeps'?beepNotes(h,g,i):makeNotes(h,g,i));if(g&&!m)bad='The bot couldn’t hear enough beeps in this song. Try Drums instead.';if(!m||!m.notes.some(n=>n[1]<4&&!n[3])){busy=false;sure=-1;bs.forEach((q,j)=>{q.disabled=false;q.textContent=LV[j]});say2(bad);return}
-   snap(true);d.turn=m.turn||[0,16];d.bpm=m.bpm||g.bpm;d.off=g.off;d.notes=m.notes;d.rows=m.rows;start0=null;editor(0,'🤖 Done! '+(m.count?'I heard '+m.count+' beeps and placed ':'')+m.notes.filter(n=>n[1]<4).length+' arrows at '+g.bpm+' beats per minute. Press Test to play it!')},box);b.className='wide';return b})}
+   snap(true);d.turn=m.turn||[0,16];d.bpm=m.bpm||g.bpm;d.off=g.off;d.notes=m.notes;d.rows=m.rows;start0=null;editor(0,'🤖 Done! '+(m.count?'I heard '+m.count+' beeps and placed ':'')+m.notes.filter(n=>n[1]<4).length+' arrows at '+g.bpm+' beats per minute. '+(m.voices?'Low beeps are '+EN[d.enemy]+', high beeps are '+heroName()+'.':m.count?'I only heard one voice, so you take turns. Use Swap sides to change them.':'Press Test to play it!'))},box);b.className='wide';return b})}
  el('button','Back',back)}
 // undo steps for the song being edited, kept while you test it; edTop is where the grid was scrolled to
 let edTop=0,undo={d:null,list:[]};
