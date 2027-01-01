@@ -288,12 +288,12 @@ function evil(px,py,d,punch){const k=punch||shot>-9?'attack':d!=null?['right','d
  if(im.width){x.save();x.scale(-1,1);sprite(im,k,HEAD2,H2[k],Math.abs(Math.sin(Date.now()/300))*7,cust.looks[4]);x.restore()}
  if(shot>=0){bullet(150+shot*150,-127);if(shot<.6)flash(148,-127)}x.restore()}
 function splashPic(v){const k=document.createElement('canvas');k.width=k.height=160;k.style.cssText='width:44px;height:44px;display:block;margin:auto;pointer-events:none';const old=x;x=k.getContext('2d');x.translate(80,80);splash(v,0,0,.35,cust.splash.col=='rainbow'?'#ff6fb5':cust.splash.col||COL[1],1,.3);x=old;return k}
-let pv=null,tab=0,who2=0;
+let pv=null,tab=0,sung=0;
 function preview(){const g=pv.getContext('2d'),old=x;x=g;g.setTransform(2,0,0,2,0,0);R(0,0,420,330,'#6ec6ff');R(0,290,420,40,'#3f9e4d');R(0,290,420,6,'#7fe08a');const n=Date.now()/700|0,d=[null,0,1,2,3][n%5];
  if(tab==2)for(let l=0;l<4;l++){const X=60+l*100;ar(l,X,60,84,.35);R(X-12,150,24,110,COL[l]+'bb');ar(l,X,150,84)}
  else if(tab==3)for(let l=0;l<4;l++){const X=60+l*100,q=(Date.now()/900+l/4)%1;ar(l,X,150,84,.35);if(q<.5)splash(cust.splash.style,X,150,q*2,splashCol(l,l),SPLASHK[cust.splash.size]*.8,l+(Date.now()/900+l/4|0)%7)}
  else if(!tab){x.save();x.translate(210,305);nova(d==null?'idle':DIR[d],skullFit,0);x.restore()}
- else{shown=who2;[voltz,gloop,boo,voltz,evil][who2](who2==0?190:210,305,d,0);shown=null}x=old}
+ else{shown=sung;[voltz,gloop,boo,voltz,evil][sung](sung==0?190:210,305,d,0);shown=null}x=old}
 // 2v2 stage: whoever is rapping, attacking or dodging steps to the front of their side
 function team(t,p,punch,pk,fit,lunge){const w=state=='play'?turnNow(t):1,ids=[foe(),foe2()],sh=shot,sing=k=>botT>t&&botW==k?bot:null;leftLast=state=='lose'&&loseWhy.endsWith('got you')?hitBy:p?p.by:w==0?0:w==2?1:leftLast;
  const you=p||w!=3||state!='play',want=[leftLast==0,leftLast==1,you];step=step.map((v,i)=>v+((want[i]?1:0)-v)*.16);const mix=(a,b,v)=>a+(b-a)*v,tag=(n,X,v,f)=>T(n,X,mix(524,551,v),mix(17,23,v),f);
@@ -522,7 +522,7 @@ function voices(line,bar){const n=line.length,avg=(a,x)=>a.reduce((t,q)=>t+q[x],
  const split=x=>{const a=[...line].sort((p,q)=>p[x]-q[x]),all=avg(a,x)*n;let cut=0,top=-1,sum=0,side,mid,wide;for(let i=1;i<n;i++){sum+=a[i-1][x];if(a[i][x]==a[i-1][x])continue;const v=i*(n-i)*((all-sum)/(n-i)-sum/i)**2;if(v>top){top=v;cut=i}}
   if(!cut)return null;let two=[a.slice(0,cut),a.slice(cut)];
   for(let turn=0;turn<8;turn++){mid=two.map(g=>avg(g,x));wide=Math.sqrt(two.reduce((t,g,i)=>t+g.reduce((t,q)=>t+(q[x]-mid[i])**2,0),0)/n);const far=(q,i)=>((q[x]-mid[i])/Math.max(x=='k'?4:3,wide))**2/2,from=[];let c=[far(line[0],0),far(line[0],1)];
-   for(let i=1;i<n;i++){const p=line[i-1],q=line[i],sw=(q.y/bar*2|0)!=(p.y/bar*2|0)?1.5:5,cost=q.y-p.y>bar/4?sw*.7:sw,f=[c[1]+cost<c[0]?1:0,c[0]+cost<c[1]?0:1];from.push(f);c=[Math.min(c[0],c[1]+cost)+far(q,0),Math.min(c[1],c[0]+cost)+far(q,1)]}
+   for(let i=1;i<n;i++){const p=line[i-1],q=line[i],sw=((q.y/bar*2|0)!=(p.y/bar*2|0)?1.5:5)*(x=='k'?1:1.8),cost=q.y-p.y>bar/4?sw*.7:sw,f=[c[1]+cost<c[0]?1:0,c[0]+cost<c[1]?0:1];from.push(f);c=[Math.min(c[0],c[1]+cost)+far(q,0),Math.min(c[1],c[0]+cost)+far(q,1)]}
    let w=c[1]<c[0]?1:0;side=[w];for(let i=n-2;i>=0;i--)side.unshift(w=from[i][w]);two=[0,1].map(v=>line.filter((q,i)=>side[i]==v));if(Math.min(two[0].length,two[1].length)<Math.max(3,n*.1))return null}
   const gap=avg(two[1],x)-avg(two[0],x);return{side,gap,clear:gap/Math.max(wide,1e-9),up:avg(two[1],'k')-avg(two[0],'k')}};
  // two real singers sit well apart; one singer's own highs and lows don't. When pitch can't tell them apart, the sound of the voice might: a bright one and a dull one
@@ -530,15 +530,16 @@ function voices(line,bar){const n=line.length,avg=(a,x)=>a.reduce((t,q)=>t+q[x],
 // arrows on the song's beeps: pitch picks the arrow (low left, high right) and long beeps become holds
 function beepNotes(h,g,lvl,mode){const list=findBeeps(h,mode===false?null:onlyVoices(h,g));if(list.length<8)return null;const o=g.off/1000*FPS;let bpm=g.bpm,H=30/bpm*FPS;
  // many beeps between the rows means quick singing, so use a grid twice as fine
- const near=list.map(q=>Math.round((q.f-o)/H*2)),quick=lvl>1&&bpm<=150&&near.filter(v=>v&1).length>list.length*.1,z=quick?2:1;bpm*=z;H/=z;const rows=new Map();
+ const near=list.map(q=>Math.round((q.f-o)/H*2)),quick=bpm<=150&&near.filter(v=>v&1).length>list.length*.1,z=quick?2:1;bpm*=z;H/=z;const rows=new Map();
  for(const q of list){const y=Math.round((q.f-o)/H);if(y<0||y>1979)continue;const p=rows.get(y);if(!p||q.v>p.v)rows.set(y,{...q,y})}
- const gap=[2,1,1,1][lvl]*(lvl<2?z:1),line=[];for(const q of[...rows.values()].sort((a,b)=>a.y-b.y)){const p=line[line.length-1];if(p&&q.y-p.y<gap){if(q.v>p.v*1.3)line[line.length-1]=q}else line.push(q)}if(!line.length)return null;
- const T=16*z,start=Math.floor(line[0].y/(8*z))*8*z,parts=[],notes=[],side=voices(line,8*z);
+ const gap=[2,1,1,1][lvl]*(lvl<2?z:1),line=[],every=[...rows.values()].sort((a,b)=>a.y-b.y);if(!every.length)return null;const sung=voices(every,8*z);every.forEach((q,i)=>q.side=sung?sung[i]:0); // who sings is decided before the easy levels drop beeps
+ for(const q of every){const p=line[line.length-1];if(p&&q.y-p.y<gap){if(q.v>p.v*1.3)line[line.length-1]=q}else line.push(q)}if(!line.length)return null;
+ const T=16*z,start=Math.floor(line[0].y/(8*z))*8*z,parts=[],notes=[],side=sung&&line.map(q=>q.side);
  // a part is what one singer does in a row, at most 16 rows. With only one voice in the song the two sides take turns, enemy first
  line.forEach((q,i)=>{const t=(q.y-start)/T|0,bot=side?side[i]?0:1:t%2?0:1,p=parts[parts.length-1];if(p&&p.bot==bot&&p.t==t)p.list.push(q);else parts.push({bot,t,list:[q]})});
  let taps=0;const strong=line.map(q=>q.v).sort((a,b)=>b-a)[line.length*.12|0];let last=-1,same=0;
  parts.forEach(({bot,list:part})=>{const u=[...new Set(part.map(q=>q.k))].sort((a,b)=>a-b);part.forEach(q=>{let l=u.length>1?Math.round(u.indexOf(q.k)/(u.length-1)*3):q.k%4;if(l==last){if(++same>3){l=(l+1)%4;same=0}}else same=0;last=l;
-   const i=line.indexOf(q),next=line[i+1]?line[i+1].y:1e9,rl=Math.round(q.len/H),long=rl>=3*z&&next-q.y>2?Math.max(0,Math.min(rl-1,next-q.y-1)):0;
+   const i=line.indexOf(q),next=line[i+1]?line[i+1].y:1e9,rl=Math.round(q.len/H),long=rl>=1.5*z&&next-q.y>2?Math.max(0,Math.min(rl-1,next-q.y-1)):0;
    notes.push([q.y,l,long,bot,!bot&&!long&&++taps%14==7?1:0]);if(lvl>2&&!long&&q.v>=strong)notes.push([q.y,(l+2)%4,0,bot,0])})});
  return{notes,bpm,turn:[start,side?T/2:T],voices:!!side,count:list.length,rows:Math.min(1984,Math.max(64,Math.ceil((line[line.length-1].y+12)/32)*32))}}
 let botEar='beeps';
@@ -621,8 +622,8 @@ function customize(at){page('Customize');const go=()=>{saveLook();customize(box.
  const grid=(t,list,on,fn,paint)=>{el('h2',t,null,box);const g=el('div',null,null,box);g.className='picks';list.forEach(v=>{const b=el('button',null,()=>{fn(v);go()},g);paint(b,v);if(on(v))b.classList.add('on')});return g};
  const color=(par,val,name,fn)=>{const q=el('input',null,null,par);q.type='color';q.value=val;q.ariaLabel=name;q.oninput=()=>{fn(q.value);saveLook()}};
  const off=(b,t)=>{b.textContent=t;b.className='tx'};
- if(tab<2){const L=cust.looks[tab?who2:5+cust.hero];
-  if(tab){const l=el('label',null,null,box);el('span','Who',null,l);select(l,EN.map((n,i)=>[i,n]),who2,v=>{who2=v;customize()})}
+ if(tab<2){const L=cust.looks[tab?sung:5+cust.hero];
+  if(tab){const l=el('label',null,null,box);el('span','Who',null,l);select(l,EN.map((n,i)=>[i,n]),sung,v=>{sung=v;customize()})}
   else{grid('Pick your rapper',HEROES,v=>v.n==heroName(),v=>cust.hero=HEROES.indexOf(v),(b,v)=>{const i=el('img',null,null,b);i.src=heroPic(HEROES.indexOf(v));i.alt='';b.append(v.n)}).classList.add('heroes');
    if(!cust.hero)el('button','Outfit: '+(skullFit?'SKULL':'CLASSIC'),()=>{dress();go()},box).className='wide'}
   grid('Color',TINTS,v=>v==L.t,v=>L.t=v,(b,v)=>v?(b.style.background=v,b.ariaLabel='Color '+v):off(b,'None'));
