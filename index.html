@@ -82,6 +82,11 @@ function startMusic(){const run=++runId;M.pause();musOn=musGo=musMiss=false;musW
 function syncMusic(){if(musWait){t0=A.currentTime+.3;return}if(!musOn)return;if(state!='play'){M.pause();musOn=false;return}const at=now()-4*B+(song.c.off||0)/1000;
  if(!musGo){if(at>=0){musGo=true;const run=runId;M.currentTime=at;M.play().catch(()=>{if(run==runId)musOn=false})}return}
  if(M.paused||M.ended||M.seeking)return;const e=M.currentTime-at;t0-=Math.abs(e)>.25?e:e*.06}
+// extra beepy voices over real music, off unless switched on: w is who sings (0 enemy, 1 you, 2 enemy 2, 3 teammate), one pitch per arrow
+let beeps=false;try{beeps=localStorage.beeps=='on'}catch(e){}
+function flipBeeps(){beeps=!beeps;try{localStorage.beeps=beeps?'on':'off'}catch(e){}}
+function beep(l,w,len){if(!beeps||!A)return;const f=[330,392,494,587][l]*[.5,1,.375,.75][w],t=A.currentTime,d=Math.min(1.5,Math.max(.16,len||0)),o=A.createOscillator(),g=A.createGain(),q=A.createBiquadFilter();
+ o.type=w==1||w==3?'square':'sawtooth';o.frequency.setValueAtTime(f*.85,t);o.frequency.exponentialRampToValueAtTime(f,t+.03);q.type='lowpass';q.frequency.value=f*5;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(w==1||w==3?.13:.17,t+.01);g.gain.setValueAtTime(w==1||w==3?.13:.17,t+d*.6);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(q);q.connect(g);g.connect(A.destination);o.start(t);o.stop(t+d)}
 // 2v2: turns go enemy 1, you, enemy 2, teammate. A note's w says who sings it: 0 enemy 1, 1 you, 2 enemy 2, 3 teammate
 let duo=false,botW=0,hitBy=0,leftLast=0,step=[1,0,1];
 const endB=()=>song.end||(duo?132:100),foe2=()=>cust.foe2==foe()?(cust.foe2+1)%5:cust.foe2,mateId=()=>cust.mate==cust.hero?(cust.mate+1)%8:cust.mate,singer=w=>w==0?EN[foe()]:w==2?EN[foe2()]:w==3?HEROES[mateId()].n:heroName();
@@ -109,7 +114,7 @@ function release(l){const n=held&&held[l];if(!n)return;held[l]=null;n.hold=0;if(
 function die(){state='lose';loseWhy='You hit a death note!';tone(110,.9,'sawtooth',.3);tone(55,1.2,'square',.25)}
 function hit(l){if(state!='play')return;pose=DIR[l];poseT=now()+.35;const n=notes.find(n=>n.me&&!n.x&&!n.done&&n.l==l&&Math.abs(n.t-now())<.18);if(n)addSplash(l,Math.abs(n.t-now())<.08);
  if(!n){const z=notes.find(n=>n.x&&!n.done&&n.l==l&&Math.abs(n.t-now())<.15);if(z){z.done=1;die();return}}
- if(n){n.done=1;const w=(best=Math.max(best,combo+1),{5:'NICE!',10:'AWESOME!',20:'UNSTOPPABLE!',30:'INCREDIBLE!',40:'LEGENDARY!'}[++combo]);if(w){cheer=w;cheerT=now()+1.5}if(n.len){n.hold=1;held[l]=n}score+=(Math.abs(n.t-now())<.08?350:200)*(evOn(0)?2:1);hp=Math.min(100,hp+3);musOn?tone(1300,.05,'triangle',.12):tone([330,392,494,587][l],.22,'square',.09);say(Math.abs(n.t-now())<.08?'Sick!':'Good');if(combo==20){talk(0,'MY CIRCUITS ARE OVERHEATING!');talk(4,'STOP COPYING ME!')};if(Math.abs(n.t-now())<.08&&now()>tauntT+4)talk(2,'BOOOOO! NICE MOVE!');if(n.p){sock();say('POW!')}}else if(!ghost){hp-=2;say('Oops')}}
+ if(n){n.done=1;const w=(best=Math.max(best,combo+1),{5:'NICE!',10:'AWESOME!',20:'UNSTOPPABLE!',30:'INCREDIBLE!',40:'LEGENDARY!'}[++combo]);if(w){cheer=w;cheerT=now()+1.5}if(n.len){n.hold=1;held[l]=n}score+=(Math.abs(n.t-now())<.08?350:200)*(evOn(0)?2:1);hp=Math.min(100,hp+3);musOn?beeps?beep(l,1,n.len):tone(1300,.05,'triangle',.1):tone([330,392,494,587][l],.22,'square',.09);say(Math.abs(n.t-now())<.08?'Sick!':'Good');if(combo==20){talk(0,'MY CIRCUITS ARE OVERHEATING!');talk(4,'STOP COPYING ME!')};if(Math.abs(n.t-now())<.08&&now()>tauntT+4)talk(2,'BOOOOO! NICE MOVE!');if(n.p){sock();say('POW!')}}else if(!ghost){hp-=2;say('Oops')}}
 function dodge(){if(state!='play')return;const p=punches.find(p=>!p.done&&now()>p.t-1&&now()<p.t);if(p){p.done=1;dodgeT=now()+.6;score+=500;say('Dodged!');talk(1,'BLUB BLUB?!');talk(3,'IMPOSSIBLE!!!');talk(4,'STAND STILL, BROTHER!');tone(900,.15,'sine',.2)}}
 const EV=['DOUBLE SCORE!','SLOW MOTION!','COMBO FEVER!','GHOST MODE! 👻'];
 function evOn(i){return state=='play'&&ev==i&&now()>evT&&now()<evT+8}
@@ -216,7 +221,7 @@ document.getElementById('menu').onclick=()=>testing?editor():home();
 document.getElementById('set').onclick=()=>{testing=0;menu();state='settings'};
 const touch={};c.onpointerup=c.onpointercancel=e=>{const l=touch[e.pointerId];if(l!=null){delete touch[e.pointerId];release(l)}};
 c.onpointerdown=e=>{if(state=='play'){if(!touchOn){if(e.pointerType!='touch')return;flipTouch()} // a finger on the stage means a phone, so switch touch back on
- e.preventDefault();const q=c.getBoundingClientRect(),k=Math.min(q.width/600,q.height/640),X=(e.clientX-q.left-(q.width-600*k)/2)/k,l=Math.max(0,Math.min(3,Math.floor((X-12)/144)));touch[e.pointerId]=l;hit(l);return}if(state!='settings'){press();return}const r=c.getBoundingClientRect(),s=Math.min(r.width/600,r.height/640),y=(e.clientY-r.top-(r.height-640*s)/2)/s;if(y>165&&y<237)toggle();else if(y>245&&y<317)flip();else if(y>325&&y<397)dress();else if(y>405&&y<477)flipTouch();else if(y>490&&y<552)home();};
+ e.preventDefault();const q=c.getBoundingClientRect(),k=Math.min(q.width/600,q.height/640),X=(e.clientX-q.left-(q.width-600*k)/2)/k,l=Math.max(0,Math.min(3,Math.floor((X-12)/144)));touch[e.pointerId]=l;hit(l);return}if(state!='settings'){press();return}const r=c.getBoundingClientRect(),s=Math.min(r.width/600,r.height/640),y=(e.clientY-r.top-(r.height-640*s)/2)/s;const row=y>150&&y<480?(y-150)/66|0:-1;if(row>=0)[toggle,flip,dress,flipTouch,flipBeeps][row]();else if(y>490&&y<552)home();};
 const KEY={ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3,a:0,s:1,w:2,d:3};
 onkeyup=e=>{if(KEY[e.key]!=null){if(ed)ed.up(KEY[e.key]);release(KEY[e.key])}};// no long-press menu on the stage and buttons, but text boxes need it for Copy and Paste
 oncontextmenu=e=>{if(!e.target.closest?.('input,textarea'))e.preventDefault()};
@@ -297,7 +302,7 @@ function team(t,p,punch,pk,fit,lunge){const w=state=='play'?turnNow(t):1,ids=[fo
  const back=1-leftLast,tags=[left(back),right(!you),left(leftLast),right(!!you)];shot=sh;tags.forEach(f=>f())}
 function draw(){requestAnimationFrame(draw);if(pv&&pv.isConnected)preview();if(A&&song.c&&(musOn||musWait))syncMusic();const t=state=='play'?now():0;
  if(state=='play'){while(beat*B<t+.1&&t<endB()*B){const at=t0+beat*B;if(!musOn){tone(beat%2?180:70,.18,beat%2?'triangle':'sine',.5,at);tone(song.bass[(beat/4|0)%4],.3,'sawtooth',.05,at)}beat++}
-  for(const n of notes){if(!n.done&&!n.me&&t>=n.t){n.done=1;bot=n.l;botW=n.w;botHit=t;botT=t+Math.max(.3,n.len);if(n.w==3){score+=100;hp=Math.min(100,hp+.5);if(!musOn)tone([330,392,494,587][n.l],.22,'triangle',.14)}else if(!musOn)tone([165,196,247,294][n.l]*(n.w==2?.75:1),.22,'sawtooth',.1)}if(!n.done&&n.me&&t>n.t+.18){n.done=1;if(!n.x){hp-=5;say('Miss')}}if(n.hold){pose=DIR[n.l];poseT=t+.1;if(t>=n.t+n.len){n.hold=0;held[n.l]=null;score+=300;addSplash(n.l,true);say('Nice hold!')}}}
+  for(const n of notes){if(!n.done&&!n.me&&t>=n.t){n.done=1;bot=n.l;botW=n.w;botHit=t;botT=t+Math.max(.3,n.len);if(n.w==3){score+=100;hp=Math.min(100,hp+.5);musOn?beep(n.l,3,n.len):tone([330,392,494,587][n.l],.22,'triangle',.14)}else if(musOn)beep(n.l,n.w==2?2:0,n.len);else tone([165,196,247,294][n.l]*(n.w==2?.75:1),.22,'sawtooth',.1)}if(!n.done&&n.me&&t>n.t+.18){n.done=1;if(!n.x){hp-=5;say('Miss')}}if(n.hold){pose=DIR[n.l];poseT=t+.1;if(t>=n.t+n.len){n.hold=0;held[n.l]=null;score+=300;addSplash(n.l,true);say('Nice hold!')}}}
   for(const p of punches){if(!p.warn&&t>p.t-1){p.warn=1;tone(1200,.3,'square',.15)}if(!p.done&&t>=p.t){state='lose';hitBy=duo?p.by:0;const f=hitBy?foe2():foe();loseWhy=EN[f]+'’s '+['punch','slime ball','dark matter ball','electric shock','bullet'][f]+' got you'}}
   if(hp<=0){state='lose';loseWhy='You ran out of health'}if(t>endB()*B&&state=='play')state='win'}
  stage(t);const p=punches&&state=='play'&&punches.find(p=>t>p.t-1&&t<p.t+.3),warn=p&&!p.done&&t<p.t;
@@ -326,7 +331,7 @@ function draw(){requestAnimationFrame(draw);if(pv&&pv.isConnected)preview();if(A
   if(msgT>t)T(msg,440,230,36,'#ffe14d');
   if(warn){O(300,310,58,'#ffe14d');T('!',300,348,110,'#ff3b4e');T(touchOn?'Press DODGE!':'Press SPACE to dodge!',300,400,34)}}
  else if(state=='settings'){R(30,70,540,500,'#000c');T('Settings',300,140,52,'#ffe14d');
-  [['Ghost tap: '+(ghost?'ON':'OFF'),ghost?'#1f8a45':'#8c1538'],['Downscroll: '+(down?'ON':'OFF'),down?'#1f8a45':'#8c1538'],['Outfit: '+(skullFit?'SKULL':'CLASSIC'),'#4a3a8c'],['Touch input: '+(touchOn?'ON':'OFF'),touchOn?'#1f8a45':'#8c1538']].forEach((v,i)=>{R(70,165+i*80,460,72,v[1]);T(v[0],300,213+i*80,36)});
+  [['Ghost tap: '+(ghost?'ON':'OFF'),ghost?'#1f8a45':'#8c1538'],['Downscroll: '+(down?'ON':'OFF'),down?'#1f8a45':'#8c1538'],['Outfit: '+(skullFit?'SKULL':'CLASSIC'),'#4a3a8c'],['Touch input: '+(touchOn?'ON':'OFF'),touchOn?'#1f8a45':'#8c1538'],['Extra beeps: '+(beeps?'ON':'OFF'),beeps?'#1f8a45':'#8c1538']].forEach((v,i)=>{R(70,150+i*66,460,58,v[1]);T(v[0],300,190+i*66,32)});
   R(180,490,240,62,'#444');T('Back',300,533,36)}
  else{R(40,170,520,270,'#000b');T('Best combo: '+best,300,378,28);T('Title: '+(best>=40?'FNC Legend':best>=30?'Superstar':best>=15?'Pro':best>=5?'Rising Star':'Beginner'),300,418,34,'#38d6ff');T(state=='win'?duo?'Your team wins!':myName()+' wins!':'You died!',300,235,duo||state!='win'?62:Math.min(62,750/(myName().length+6)),'#ffe14d');T(state=='win'?'Score '+score:loseWhy,300,285,28);T('Tap here to play again',300,335,30,'#5cf27a')}}
 const EN=['Voltz','Gloop','Count Boo','Mega Voltz','Skull Nova'],LV=['Easy','Medium','Hard','Insane'];
@@ -445,7 +450,9 @@ function musicPage(){page('Song music');const box=el('div');box.className='scrol
  let on=false,clicks=true,taps=[],lastBeat=-1,lb;
  function stop(){on=false;M.pause();if(lb)lb.textContent='▶ Listen'}
  function loop(){if(!on)return;if(!box.isConnected){on=false;return}if(M.ended){stop();return}const k=Math.floor((M.currentTime-(d.off||0)/1000)/(60/d.bpm)+.02);if(k!=lastBeat){lastBeat=k;if(k>=0&&clicks&&A)tone(k%4?900:1300,.05,'square',.12)}requestAnimationFrame(loop)}
- function controls(){set.textContent='';if(!musId(d))return;el('h2','3. Match the beat',null,set);note('Press Listen, tap “Tap the beat” along with the song 8 times, then press “First beat is now” on the first strong beat. When it’s right, the clicks land on the beat.',set);
+ function controls(){set.textContent='';if(!musId(d))return;el('h2','3. Match the beat',null,set);const bb=el('button','🤖 Bot makes the whole song',()=>botPage(musicPage),set);bb.className='wide';bb.style.background='#5cf27a';
+  const fb=el('button','Bot finds only the beat',async()=>{stop();fb.disabled=true;let g=null;try{const h=await listen(d,say2);g=h&&findBeat(h)}catch(e){}if(!box.isConnected)return;fb.disabled=false;if(!g){say2('The bot couldn’t find a beat. Tap it yourself below.');return}d.bpm=bp.value=g.bpm;d.off=g.off;of.value=g.off/1000;say2('Found it: '+g.bpm+' beats per minute. Press Listen to check.')},set);fb.className='wide';
+  note('Or do it yourself: press Listen, tap “Tap the beat” along with the song 8 times, then press “First beat is now” on the first strong beat. When it’s right, the clicks land on the beat.',set);
   const r=el('div',null,null,set);r.className='row';lb=el('button','▶ Listen',async()=>{if(on){stop();return}if(!await loadMusic(d)||!box.isConnected){say2('The music didn’t load. Try again.');return}if(!A)A=new(window.AudioContext||window.webkitAudioContext)();A.resume();try{await M.play()}catch(e){say2('Tap Listen once more.');return}on=true;lastBeat=-1;lb.textContent='■ Stop';loop()},r);lb.style.background='#ffe14d';
   el('button','⏮ Start over',()=>{M.currentTime=0;lastBeat=-1},r);const cb=el('button','Clicks: ON',()=>{clicks=!clicks;cb.textContent='Clicks: '+(clicks?'ON':'OFF')},r);
   const num=(label,val,min,max,step,fn)=>{const l=el('label',null,null,set);el('span',label,null,l);const i=el('input',null,null,l);i.type='number';i.inputMode='decimal';i.min=min;i.max=max;i.step=step;i.value=val;i.oninput=()=>{const v=+i.value;if(i.value!==''&&v>=min&&v<=max)fn(v)};return i};
@@ -456,12 +463,83 @@ function musicPage(){page('Song music');const box=el('div');box.className='scrol
   el('h2','4. Say who made the music',null,set);const l=el('label',null,null,set);el('span','Made by',null,l);const w=el('input',null,null,l);w.maxLength=40;w.placeholder='The musician’s name';w.value=d.musicBy||'';w.oninput=()=>d.musicBy=w.value.trim();note('Each musician on Newgrounds picks their own rules. Check the song’s page to see if you can use it, and always give credit.',set);
   el('button','Remove music',()=>{stop();const old=musId(d);d.ng=d.off=d.file=0;d.fname=d.musicBy='';dropFile(old);musicPage()},set).className='wide'}
  if(musId(d)){say2('Loading…');loadMusic(d).then(ok=>{if(!box.isConnected)return;if(ok){say2('Music: '+musicName(d));controls()}else say2('This song’s music isn’t on this device yet. Download it, then pick the file.')})}const bar=el('div');bar.className='row';el('button','Done: place arrows',()=>editor(),bar).style.background='#ffe14d'}
+// --- The bot listens to a music file: hear() measures how hard each moment hits, findBeat() gets the speed and first beat, makeNotes() places arrows on the strongest hits
+const KEYS=36,FR=22050,HOP=256,WIN=1024,FPS=FR/HOP,rest=()=>new Promise(r=>setTimeout(r));
+async function hear(file,tell){const ctx=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,FR),buf=await ctx.decodeAudioData(await file.arrayBuffer());
+ const len=Math.min(buf.length,FR*900),pcm=new Float32Array(len+WIN);for(let c=0;c<buf.numberOfChannels;c++){const q=buf.getChannelData(c);for(let i=0;i<len;i++)pcm[i+WIN/2]+=q[i]/buf.numberOfChannels}
+ const N=len/HOP|0,env=new Float32Array(N),low=new Float32Array(N),loud=new Float32Array(N),tint=new Float32Array(N),re=new Float32Array(WIN),im=new Float32Array(WIN),bits=Math.log2(WIN),rev=new Uint16Array(WIN),hann=new Float32Array(WIN),co=new Float32Array(WIN/2),si=new Float32Array(WIN/2);
+ for(let i=0;i<WIN;i++){let v=0;for(let b=0;b<bits;b++)if(i>>b&1)v|=1<<bits-1-b;rev[i]=v;hann[i]=.5-.5*Math.cos(2*Math.PI*i/WIN)}for(let i=0;i<WIN/2;i++){co[i]=Math.cos(2*Math.PI*i/WIN);si[i]=-Math.sin(2*Math.PI*i/WIN)}
+ let old=new Float32Array(WIN/2),mag=new Float32Array(WIN/2);
+ // sing[f*KEYS+k]: how clearly the note k (semitones up from 175 Hz) sounds at moment f. Drums and hiss raise every note alike, so the middle value is taken away
+ const sing=new Float32Array(N*KEYS),peaks=Array.from({length:KEYS},(_,k)=>[1,2,3,4].map(m=>175*2**(k/12)*m*WIN/FR)),sortK=new Float32Array(KEYS);
+ for(let f=0;f<N;f++){if(f%1500==0){tell(f/N);await rest()}let e=0;for(let i=0;i<WIN;i++){const v=pcm[f*HOP+i];e+=v*v;re[rev[i]]=v*hann[i];im[i]=0}
+  for(let z=2;z<=WIN;z*=2){const h=z/2,st=WIN/z;for(let i=0;i<WIN;i+=z)for(let j=0;j<h;j++){const c=co[j*st],q=si[j*st],a=i+j,b=a+h,tr=re[b]*c-im[b]*q,ti=re[b]*q+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}
+  let sum=0,lo=0,up=0,at=0;for(let k=1;k<400;k++){const m=mag[k]=Math.log1p(20*Math.hypot(re[k],im[k])/WIN*4),g=m-old[k];if(g>0){sum+=g;if(k<8)lo+=g;up+=g*Math.log(k);at+=g}}
+  for(let k=0;k<KEYS;k++){let v=0;for(let m=0;m<4;m++){const q=peaks[k][m],i=q|0;v+=(mag[i]+(mag[i+1]-mag[i])*(q-i))*[1,.8,.6,.45][m]}sortK[k]=sing[f*KEYS+k]=v}sortK.sort();const mid=sortK[KEYS>>1];for(let k=0;k<KEYS;k++)sing[f*KEYS+k]=Math.max(0,sing[f*KEYS+k]-mid);
+  env[f]=f?sum+lo*6:0;low[f]=f?lo:0;tint[f]=at?up/at:0;loud[f]=Math.sqrt(e/WIN);const t=old;old=mag;mag=t}
+ // take away the local average so quiet and loud parts both show their hits
+ const out=new Float32Array(N),W=Math.round(FPS*.4);let run=0;for(let i=0;i<Math.min(W,N);i++)run+=env[i];for(let i=0;i<N;i++){if(i+W<N)run+=env[i+W];if(i-W-1>=0)run-=env[i-W-1];out[i]=Math.max(0,env[i]-run/(Math.min(N,i+W+1)-Math.max(0,i-W)))}
+ return{env:out,low,loud,tint,N,sing}}
+function findBeat(h){const{env,low,loud,N}=h,top=Math.max(...[0,1,2,3,4,5,6,7].map(i=>{let m=0;for(let j=i;j<N;j+=8)if(env[j]>m)m=env[j];return m}));if(N<FPS*4||top<1)return null;
+ const sm=new Float32Array(N);for(let i=2;i<N-2;i++)sm[i]=(env[i-2]+2*env[i-1]+3*env[i]+2*env[i+1]+env[i+2])/9;
+ const at=(a,f)=>{const i=f|0;return i+1<N?a[i]+(a[i+1]-a[i])*(f-i):0},corr=L=>{let v=0;for(let i=0;i+L+1<N;i++)v+=sm[i]*at(sm,i+L);return v/(N-L)};
+ let best=0,bpm=120;for(let b=70;b<=185;b+=.5){const L=FPS*60/b,v=(corr(L)+.5*corr(L*2)+.25*corr(L*4))*Math.exp(-.5*(Math.log2(b/122)/.75)**2);if(v>best){best=v;bpm=b}}
+ if(!best)return null;const comb=(b,n)=>{const L=FPS*60/b;let m=0,ph=0;for(let p=0;p<n;p++){let v=0;const o=p*L/n;for(let f=o;f<N;f+=L)v+=at(sm,f);if(v>m){m=v;ph=o}}return[m*L/N,ph]};
+ let w=[0,0],fine=bpm;const scan=(c,span,step,n)=>{w=[0,0];for(let b=c-span;b<=c+span+1e-9;b+=step){const q=comb(b,n);if(q[0]>w[0]){w=q;fine=b}}};scan(bpm,1.2,.04,32);scan(fine,.05,.01,48);
+ const whole=Math.round(fine),q=comb(whole,48);if(Math.abs(whole-fine)<.15&&q[0]>w[0]*.97){fine=whole;w=q}fine=Math.round(fine*100)/100;w=comb(fine,96);
+ // the strong beat of each four is the one with the most bass; row 1 is the first of those once the song has started
+ const L=FPS*60/fine,bass=[0,0,0,0];for(let k=0,f=w[1];f<N;f+=L,k++){let v=0;for(let j=-2;j<=2;j++)v=Math.max(v,low[Math.max(0,Math.round(f)+j)]||0);bass[k%4]+=v}
+ let mx=0;for(const v of loud)if(v>mx)mx=v;const begin=loud.findIndex(v=>v>mx*.06),k0=bass.indexOf(Math.max(...bass));let k=k0;while(w[1]+k*L<begin-4)k+=4;
+ return{bpm:fine,off:Math.max(0,Math.round((w[1]+k*L)/FPS*1000)),loudest:mx}}
+// a beep is a note that suddenly gets clear and stays clear for a moment; a chord that just keeps going in the background never jumps, so it isn't one
+function findBeeps(h){const{sing,N}=h,K=KEYS,rise=new Float32Array(N),key=new Uint8Array(N),at=(f,k)=>f<0||f>=N||k<0||k>=K?0:sing[f*K+k],was=(f,k)=>Math.max(at(f,k),.8*at(f,k-1),.8*at(f,k+1)); // neighbors count too, or a wobbly voice would look like new beeps
+ for(let f=0;f<N;f++){for(let k=0;k<K;k++){const v=Math.min(at(f+2,k),at(f+4,k))-Math.max(was(f-3,k),was(f-4,k))*1.05;if(v>rise[f]){rise[f]=v;key[f]=k}}}
+ const tops=[];for(let f=2;f<N-5;f++){let top=rise[f]>0;for(let j=-5;j<=5&&top;j++)if(j&&(rise[f+j]>rise[f]||j<0&&rise[f+j]==rise[f]))top=false;if(top)tops.push(f)}
+ if(!tops.length)return[];const big=tops.map(f=>rise[f]).sort((a,b)=>b-a),need=big[Math.min(big.length-1,big.length*.15|0)]*.4,out=[];
+ for(const f of tops){if(rise[f]<need)continue;let k=key[f];for(let j=0;j<K;j++)if(at(f+4,j)+at(f+5,j)-at(f-4,j)*2>at(f+4,k)+at(f+5,k)-at(f-4,k)*2)k=j;const full=at(f+4,k);let e=f+4;while(e<N&&e-f<FPS*6&&Math.max(at(e,k),at(e+1,k),at(e+2,k))>full*.55)e++;
+  let s=f-4;while(s<f+3&&at(s,k)-at(f-5,k)<(full-at(f-5,k))*.45)s++;out.push({f:s,k,len:e-s,v:rise[f]})}return out}
+// arrows on the song's beeps: pitch picks the arrow (low left, high right) and long beeps become holds
+function beepNotes(h,g,lvl){const list=findBeeps(h);if(list.length<8)return null;const o=g.off/1000*FPS;let bpm=g.bpm,H=30/bpm*FPS;
+ // many beeps between the rows means quick singing, so use a grid twice as fine
+ const near=list.map(q=>Math.round((q.f-o)/H*2)),quick=lvl>1&&bpm<=150&&near.filter(v=>v&1).length>list.length*.1,z=quick?2:1;bpm*=z;H/=z;const rows=new Map();
+ for(const q of list){const y=Math.round((q.f-o)/H);if(y<0||y>1979)continue;const p=rows.get(y);if(!p||q.v>p.v)rows.set(y,{...q,y})}
+ const gap=[2,1,1,1][lvl]*(lvl<2?z:1),line=[];for(const q of[...rows.values()].sort((a,b)=>a.y-b.y)){const p=line[line.length-1];if(p&&q.y-p.y<gap){if(q.v>p.v*1.3)line[line.length-1]=q}else line.push(q)}if(!line.length)return null;
+ const T=16*z,start=Math.floor(line[0].y/(8*z))*8*z,turns=new Map(),notes=[];for(const q of line){const t=(q.y-start)/T|0;turns.has(t)?turns.get(t).push(q):turns.set(t,[q])}
+ // one singer only would leave you nothing to do, so the two sides always swap every 16 rows, enemy first
+ let taps=0;const strong=line.map(q=>q.v).sort((a,b)=>b-a)[line.length*.12|0];let last=-1,same=0;
+ [...turns].forEach(([t,part])=>{const bot=t%2?0:1,u=[...new Set(part.map(q=>q.k))].sort((a,b)=>a-b);part.forEach(q=>{let l=u.length>1?Math.round(u.indexOf(q.k)/(u.length-1)*3):Math.min(3,q.k/9|0);if(l==last){if(++same>3){l=(l+1)%4;same=0}}else same=0;last=l;
+   const i=line.indexOf(q),next=line[i+1]?line[i+1].y:1e9,rl=Math.round(q.len/H),stop=start+(t+1)*T-1,long=rl>=3*z&&next-q.y>2?Math.max(0,Math.min(rl-1,next-q.y-1,stop-q.y)):0;
+   notes.push([q.y,l,long,bot,!bot&&!long&&++taps%14==7?1:0]);if(lvl>2&&!long&&q.v>=strong)notes.push([q.y,(l+2)%4,0,bot,0])})});
+ return{notes,bpm,count:list.length,rows:Math.min(1984,Math.max(64,Math.ceil((line[line.length-1].y+12)/32)*32))}}
+let botEar='beeps';
+function makeNotes(h,g,lvl){const{env,loud,tint,N}=h,H=30/g.bpm*FPS,o=g.off/1000*FPS,rows=[];let end=N-1;while(end>0&&loud[end]<g.loudest*.05)end--;
+ for(let y=0;y<1980&&o+y*H<end-2;y++){const c=o+y*H;let v=0,f=Math.round(c);for(let j=Math.round(c-5);j<=c+5;j++)if(j>=0&&j<N&&env[j]>v){v=env[j];f=j}rows.push({y,v:v*(y%8==0?1.25:y%2==0?1.1:.9),f})}
+ const all=rows.map(q=>q.v).sort((a,b)=>a-b),mid=all[all.length*.75|0]||1,want=[5,8,11,14][lvl],floor=mid*[.5,.35,.22,.12][lvl],notes=[];
+ const tints=rows.filter(q=>q.v>floor).map(q=>tint[q.f]).sort((a,b)=>a-b),cut=[.25,.5,.75].map(q=>tints[tints.length*q|0]);let last=-1,same=0,taps=0;
+ // 16 rows each, bot first, like the game's own songs; low sounds go left and high sounds go right
+ for(let t=0;t*16<rows.length;t++){const bot=t%2==0?1:0,part=rows.slice(t*16,t*16+15).filter(q=>q.v>floor&&(lvl||q.y%2==0)).sort((a,b)=>b.v-a.v).slice(0,want).sort((a,b)=>a.y-b.y);
+  part.forEach((q,i)=>{let l=cut.filter(c=>tint[q.f]>c).length;if(l==last&&++same>=(lvl>2?3:2)){l=(l+1+(q.y>>1)%3)%4;same=0}else if(l!=last)same=0;last=l;
+   const next=part[i+1]?part[i+1].y:t*16+15,gap=next-q.y,a=loud[Math.min(N-1,q.f+4)],b=loud[Math.min(N-1,Math.round(q.f+H*(gap-1)))],long=gap>=4&&b>a*.45?Math.min(gap-2,6):0;
+   notes.push([q.y,l,long,bot,!bot&&!long&&++taps%12==6?1:0]);if(lvl>1&&!long&&q.v>mid*(lvl>2?1.5:2.1)&&q.y%2==0)notes.push([q.y,(l+2)%4,0,bot,0])});
+  if(lvl&&t%4==2&&part.length)notes.push([t*16+13,4,0,0,0])}
+ return{notes,rows:Math.min(1984,Math.max(64,Math.ceil((rows.length+1)/32)*32))}}
+let heard={key:'',h:null};
+async function listen(c,tell){const k=musId(c);if(heard.key!=k){const f=await getFile(k);if(!f)return null;heard={key:k,h:await hear(f,v=>tell('The bot is listening… '+(v*100|0)+'%'))}}tell('The bot is finding the beat…');await rest();await rest();return heard.h}
+function botPage(back){page('Bot makes the song');const box=el('div');box.className='scroll';const k=el('div',null,null,box);k.className='card';const pic=el('img',null,null,k);pic.src=foePic(0);pic.alt='';pic.style.height='90px';info(k,'Voltz is listening!','He finds the beat and places the arrows for you');
+ const st=el('div','',null,box);st.className='note';st.style.color='#ffe14d';st.setAttribute('role','status');const say2=t=>st.textContent=t;
+ if(!musId(d)){say2('Add a music file first. Then the bot can listen to it.');el('button','🎵 Add music',musicPage,box).className='wide'}
+ else{el('div','What should the bot follow?',null,box).className='note';const er=el('div',null,null,box);er.className='row';er.style.flex='none';const es=[['beeps','🎵 Beeps in the song'],['drums','🥁 Drums']].map(([v,t])=>[v,el('button',t,()=>{botEar=v;ears()},er)]),ears=()=>{for(const[v,b]of es){b.style.background=v==botEar?'#ffe14d':'';b.ariaPressed=v==botEar}};ears();el('div','How hard should it be?',null,box).className='note';let busy=false,sure=-1;const bs=LV.map((v,i)=>{const b=el('button',v,async()=>{if(busy)return;if(d.notes.length&&sure!=i){sure=i;bs.forEach((q,j)=>q.textContent=j==i?'Tap again: '+v:LV[j]);say2('This replaces the '+d.notes.length+' arrows you have now.');return}
+   busy=true;bs.forEach(q=>q.disabled=true);let h=null,g=null,bad='The bot couldn’t find a beat in this music. Try a song with drums, or place the arrows yourself.';try{h=await listen(d,say2);if(h)g=findBeat(h);else bad='This song’s music isn’t on this device yet. Add the file first.'}catch(e){bad='The bot couldn’t read that file. Try an MP3.'}
+   if(!box.isConnected)return;const m=g&&(botEar=='beeps'?beepNotes(h,g,i):makeNotes(h,g,i));if(g&&!m)bad='The bot couldn’t hear enough beeps in this song. Try Drums instead.';if(!m||!m.notes.some(n=>n[1]<4&&!n[3])){busy=false;sure=-1;bs.forEach((q,j)=>{q.disabled=false;q.textContent=LV[j]});say2(bad);return}
+   d.bpm=m.bpm||g.bpm;d.off=g.off;d.notes=m.notes;d.rows=m.rows;start0=null;editor(0,'🤖 Done! '+(m.count?'I heard '+m.count+' beeps and placed ':'')+m.notes.filter(n=>n[1]<4).length+' arrows at '+g.bpm+' beats per minute. Press Test to play it!')},box);b.className='wide';return b})}
+ el('button','Back',back)}
 // The grid is built once and repainted one column at a time, so arrows can be placed while the song plays
-function editor(scroll){page();const top=el('div');top.className='row';const cv=el('button',(d.emoji||'🎵')+' Cover',coverPage,top);cv.style.cssText='flex:none;color:#fff;background:#34373b';const name=el('input',null,null,top);name.value=d.name;name.maxLength=30;name.oninput=()=>d.name=name.value;
+function editor(scroll,news){page();const top=el('div');top.className='row';const cv=el('button',(d.emoji||'🎵')+' Cover',coverPage,top);cv.style.cssText='flex:none;color:#fff;background:#34373b';const name=el('input',null,null,top);name.value=d.name;name.maxLength=30;name.oninput=()=>d.name=name.value;
  const sp=[[90,'Slow'],[120,'Normal'],[150,'Fast']];if(!sp.some(v=>v[0]==d.bpm))sp.push([d.bpm,d.bpm+' BPM']);select(top,EN.map((n,i)=>[i,n]),d.enemy,v=>d.enemy=v);select(top,sp,d.bpm,v=>{stop();d.bpm=v});
  const mr=el('div');mr.className='row';el('button','🎵 '+(musId(d)?musicName(d):'Add music'),musicPage,mr).className='mname';const pb=el('button','▶ Play from here',()=>playing?stop():go(),mr);pb.style.background='#ffe14d';
+ const ab=el('button','🤖 Bot makes the song',()=>botPage(()=>editor()));ab.style.cssText='background:#5cf27a;flex:none';
  const tool=el('div');tool.className='row';
- const wb=el('button','',()=>{who=1-who;if(who&&hold>1)hold=0;start0=null;labels()},tool),hb=el('button','',()=>{hold=(hold+1)%4;if(hold>1)who=0;start0=null;labels()},tool),msg=el('div');
+ const wb=el('button','',()=>{who=1-who;if(who&&hold>1)hold=0;start0=null;labels()},tool),hb=el('button','',()=>{hold=(hold+1)%4;if(hold>1)who=0;start0=null;labels()},tool),zb=el('button','Extra beeps: '+(beeps?'ON':'OFF'),()=>{flipBeeps();zb.textContent='Extra beeps: '+(beeps?'ON':'OFF')},tool),msg=el('div');
  const box=el('div');box.className='scroll';const head=el('div',null,null,box);head.className='g';['',...AR,'!'].forEach(a=>el('span',a,null,head));const rows=[],cells=[];
  function addRows(){const fr=document.createDocumentFragment();for(let y=rows.length;y<d.rows;y++){const row=el('div',null,null,fr);row.className='g';el('span',y%2?'':y/2+1,null,row);cells.push([0,1,2,3,4].map(l=>el('button','',()=>place(y,l),row)));rows.push(row)}box.insertBefore(fr,more)}
  const more=el('button','Make song longer',()=>{if(d.rows<1984){d.rows+=32;addRows()}},box);more.style.flex='none';
@@ -485,15 +563,15 @@ function editor(scroll){page();const top=el('div');top.className='row';const cv=
   if(y!=cur){if(rows[cur])rows[cur].classList.remove('on');cur=y;if(music&&y>d.rows-12&&d.rows<1984){d.rows+=32;addRows()}
    if(rows[y]){rows[y].classList.add('on');box.scrollTop=rows[y].offsetTop-rows[0].offsetTop-box.clientHeight*.35;
     if(!music&&y%2==0){const b=y/2;tone(b%2?180:70,.18,b%2?'triangle':'sine',.5);tone([98,98,117,87][(b/4|0)%4],.3,'sawtooth',.05)}
-    if(d.notes.some(n=>n[0]==y&&n[1]<4&&n[4]!=2&&fresh!=n))tone(1300,.05,'triangle',.14)}}requestAnimationFrame(tick)}
+    for(const n of d.notes)if(n[0]==y&&n[1]<4&&n[4]!=2&&fresh!=n)beeps?beep(n[1],n[3]?0:1,n[2]*H()):tone(n[3]?900:1300,.05,'triangle',.14)}}requestAnimationFrame(tick)}
  // tapping along drops a note on the nearest row; in hold mode, keep pressing to make it longer
  const down2=[null,null,null,null];let fresh=null;
- const live={on:()=>playing,down(l){if(!playing)return;const y=Math.round(pos()/H());if(y<0||y>=d.rows||find(y,l)>=0)return;const n=[y,l,0,who,hold>1?hold-1:0];d.notes.push(n);down2[l]=fresh=n;paint(l)},
+ const live={on:()=>playing,down(l){if(!playing)return;const y=Math.round(pos()/H());if(y<0||y>=d.rows||find(y,l)>=0)return;const n=[y,l,0,who,hold>1?hold-1:0];d.notes.push(n);down2[l]=fresh=n;beep(l,who?0:1);paint(l)},
   up(l){const n=down2[l];down2[l]=null;if(!n||!playing||hold!=1)return;const y=Math.min(d.rows-1,Math.round(pos()/H()));if(y>n[0]&&!d.notes.some(m=>m!=n&&m[1]==l&&(m[3]||0)==n[3]&&m[0]>n[0]&&m[0]<=y)){n[2]=y-n[0];paint(l)}}};ed=live;
  const keys=el('div');keys.className='row keysrow';keys.style.display='none';AR.forEach((a,l)=>{const b=el('button',a,null,keys);b.ariaLabel='Place '+DIR[l];b.style.background=COL[l];b.onpointerdown=e=>{e.preventDefault();live.down(l)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>live.up(l)});
  const bar=el('div');bar.className='row';const ok=()=>d.notes.some(n=>n[1]<4&&!n[3]&&n[4]!=2)||(msg.textContent='Add at least one arrow on your turn first!',false);
  el('button','Back',home,bar);el('button','Test',()=>ok()&&play(d,1),bar);el('button','Publish',()=>ok()&&publish(),bar);
- addRows();labels();box.scrollTop=scroll||0;if(musId(d))loadMusic(d)}
+ addRows();labels();box.scrollTop=scroll||0;if(musId(d))loadMusic(d);if(news)msg.textContent=news}
 function publish(){page('How hard is it?');LV.forEach(v=>el('button',v,()=>{const c={...d,level:v,name:d.name.trim()||'My song',artist:(d.artist||'').trim()},i=mine.findIndex(m=>m.id==c.id);if(i<0)mine.push(c);else mine[i]=c;const good=save();songs(c.id);if(!good)el('div','Could not save on this device.')}));el('button','Back to editor',()=>editor())}
 const TINTS=['','#ff8f8f','#ffc078','#ffe66b','#9cf29c','#7fe3ff','#9db4ff','#d9a3ff','#ffa6d6','#c9a07a','#aeb6c0'],HATS=['','👑','🎩','🎓','🎀','🌸','🔥','⭐','🦄','🍕','🎧','🐸'],SETS=[BASE,['#ff6fb5','#ffb3d9','#b28dff','#ffe14d'],['#d7f5ff','#8fd8ff','#4aa8ff','#2f5fe0'],['#ffe14d','#ffa02e','#ff5a2e','#c4142e'],['#39ff88','#00e5ff','#ff2fd0','#f6ff3d'],['#f4f4f4','#bfc4cc','#878e99','#565c66']];
 function customize(at){page('Customize');const go=()=>{saveLook();customize(box.scrollTop)},tabs=el('div');tabs.className='row';['Play as','Enemies','Arrows','Splashes'].forEach((t,i)=>{const b=el('button',t,()=>{tab=i;customize()},tabs);b.style.cssText='font-size:min(20px,4.3vw);padding:4px 2px;min-width:0';if(tab==i)b.style.background='#ffe14d'});
