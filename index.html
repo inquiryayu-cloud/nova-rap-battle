@@ -615,9 +615,10 @@ function editor(scroll,news){page();const top=el('div');top.className='row';cons
   up(l){const n=down2[l];down2[l]=null;if(n&&playing)grow(n,l)},
   dodge(){if(!playing)return;const y=Math.round(pos()/H());if(y<0||y>=d.rows||find(y,4)>=0)return;snap();dim();d.notes.push([y,4,0,who,0]);paint(4)},
   mark(k){if(!playing||who)return;mark=mark==k?0:k;markOn=mark>0;markUsed=false;marks()},unmark(){if(markOn&&markUsed)mark=0;markOn=false;marks()}};ed=live;
- const extra=el('div');extra.className='row tools';extra.style.display='none';const key2=(t,name,down,up)=>{const b=el('button',t,null,extra);b.ariaLabel=name;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down()};if(up)b.onpointerup=b.onpointercancel=up;return b};
+ const grab=(b,e)=>{try{b.setPointerCapture(e.pointerId)}catch(x){}}; // so sliding off the button doesn't end a hold
+ const extra=el('div');extra.className='row tools';extra.style.display='none';const key2=(t,name,down,up)=>{const b=el('button',t,null,extra);b.ariaLabel=name;b.onpointerdown=e=>{e.preventDefault();down();grab(b,e)};if(up)b.onpointerup=b.onpointercancel=up;return b};
  const pu=key2('👊 Punch','Next arrow is a punch',()=>live.mark(1),live.unmark),de=key2('💀 Death','Next arrow is a death note',()=>live.mark(2),live.unmark);key2('! Dodge','Place a dodge',live.dodge);
- const keys=el('div');keys.className='row keysrow';keys.style.display='none';AR.forEach((a,l)=>{const b=el('button',a,null,keys);b.ariaLabel='Place '+DIR[l];b.style.background=COL[l];b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);live.down(l)};b.onpointerup=b.onpointercancel=()=>live.up(l)});
+ const keys=el('div');keys.className='row keysrow';keys.style.display='none';AR.forEach((a,l)=>{const b=el('button',a,null,keys);b.ariaLabel='Place '+DIR[l];b.style.background=COL[l];b.onpointerdown=e=>{e.preventDefault();live.down(l);grab(b,e)};b.onpointerup=b.onpointercancel=()=>live.up(l)});
  const bar=el('div');bar.className='row';const ok=()=>d.notes.some(n=>n[1]<4&&!n[3]&&n[4]!=2)||(msg.textContent='Add at least one arrow on your turn first!',false);
  el('button','Back',home,bar);el('button','Test',()=>{if(ok()){edTop=box.scrollTop;play(d,1)}},bar);
  el('button','Test from here',()=>{const y=playing&&cur>0?cur:firstRow();if(!d.notes.some(n=>n[1]<4&&n[0]>=y)){msg.textContent='There are no arrows after this spot.';return}edTop=rows[y].offsetTop-rows[0].offsetTop;playFrom(d,y)},bar);bar.classList.add('tools');el('button','Publish',()=>ok()&&publish(),bar);
