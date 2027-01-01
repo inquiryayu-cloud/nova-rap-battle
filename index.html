@@ -468,7 +468,7 @@ function musicPage(){page('Song music');const box=el('div');box.className='scrol
 const KEYS=45,KEY0=131,FR=22050,HOP=256,WIN=1024,FPS=FR/HOP,rest=()=>new Promise(r=>setTimeout(r));
 async function hear(file,tell){const ctx=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,FR),buf=await ctx.decodeAudioData(await file.arrayBuffer());
  const len=Math.min(buf.length,FR*900),pcm=new Float32Array(len+WIN),pcr=new Float32Array(len+WIN);pcm.set(buf.getChannelData(0).subarray(0,len),WIN/2);pcr.set(buf.getChannelData(buf.numberOfChannels>1?1:0).subarray(0,len),WIN/2);const mid2=new Float32Array(WIN/2);
- const N=len/HOP|0,env=new Float32Array(N),low=new Float32Array(N),loud=new Float32Array(N),tint=new Float32Array(N),re=new Float32Array(WIN),im=new Float32Array(WIN),bits=Math.log2(WIN),rev=new Uint16Array(WIN),hann=new Float32Array(WIN),co=new Float32Array(WIN/2),si=new Float32Array(WIN/2);
+ const N=len/HOP|0,env=new Float32Array(N),low=new Float32Array(N),loud=new Float32Array(N),tint=new Float32Array(N),tone=new Float32Array(N),body=new Float32Array(N),re=new Float32Array(WIN),im=new Float32Array(WIN),bits=Math.log2(WIN),rev=new Uint16Array(WIN),hann=new Float32Array(WIN),co=new Float32Array(WIN/2),si=new Float32Array(WIN/2);
  for(let i=0;i<WIN;i++){let v=0;for(let b=0;b<bits;b++)if(i>>b&1)v|=1<<bits-1-b;rev[i]=v;hann[i]=.5-.5*Math.cos(2*Math.PI*i/WIN)}for(let i=0;i<WIN/2;i++){co[i]=Math.cos(2*Math.PI*i/WIN);si[i]=-Math.sin(2*Math.PI*i/WIN)}
  let old=new Float32Array(WIN/2),mag=new Float32Array(WIN/2);
  // sing[f*KEYS+k]: how clearly the note k (semitones up from KEY0 Hz) sounds at moment f. Drums and hiss raise every note alike, so the middle value is taken away
@@ -478,11 +478,13 @@ async function hear(file,tell){const ctx=new(window.OfflineAudioContext||window.
   let sum=0,lo=0,up=0,at=0;for(let k=1;k<400;k++){const z=WIN-k,a=(re[k]+re[z])/2,b=(im[k]-im[z])/2,c=(im[k]+im[z])/2,y=(re[z]-re[k])/2,both=Math.hypot(a+c,b+y)/2,apart=Math.hypot(a-c,b-y)/2;
    // singers are in the middle of the stereo sound, so what differs between left and right counts less in mid2
    mid2[k]=Math.sqrt(Math.max(0,both-apart)/WIN*4);const m=mag[k]=Math.log1p(20*both/WIN*4),g=m-old[k];if(g>0){sum+=g;if(k<8)lo+=g;up+=g*Math.log(k);at+=g}}
+  // tone: how bright the voice is, clear lines at 1050-2200 Hz against 300-900 Hz, in dB. Only lines that stick out of their surroundings count, so drums and hiss don't
+  const clear=(a,b)=>{let v=0;for(let k=a;k<b;k++){const q=mid2[k]**2-.75*(mid2[k-3]**2+mid2[k+3]**2+mid2[k-4]**2+mid2[k+4]**2)/2;if(q>0)v+=q*q}return v+1e-9},bright=clear(49,103),dull=clear(14,43);tone[f]=10*Math.log10(bright/dull);/* and how full */body[f]=10*Math.log10(bright+dull);
   for(let k=0;k<KEYS;k++){let v=0;for(let m=0;m<4;m++){const q=peaks[k][m],i=q|0;v+=(mid2[i]+(mid2[i+1]-mid2[i])*(q-i))*[1,.8,.6,.45][m]}sortK[k]=sing[f*KEYS+k]=v}sortK.sort();const mid=sortK[KEYS>>1];for(let k=0;k<KEYS;k++)sing[f*KEYS+k]=Math.max(0,sing[f*KEYS+k]-mid);
   env[f]=f?sum+lo*6:0;low[f]=f?lo:0;tint[f]=at?up/at:0;loud[f]=Math.sqrt(e/WIN);const t=old;old=mag;mag=t}
  // take away the local average so quiet and loud parts both show their hits
  const out=new Float32Array(N),W=Math.round(FPS*.4);let run=0;for(let i=0;i<Math.min(W,N);i++)run+=env[i];for(let i=0;i<N;i++){if(i+W<N)run+=env[i+W];if(i-W-1>=0)run-=env[i-W-1];out[i]=Math.max(0,env[i]-run/(Math.min(N,i+W+1)-Math.max(0,i-W)))}
- return{env:out,low,loud,tint,N,sing}}
+ return{env:out,low,loud,tint,tone,body,N,sing}}
 function findBeat(h){const{env,low,loud,N}=h,top=Math.max(...[0,1,2,3,4,5,6,7].map(i=>{let m=0;for(let j=i;j<N;j+=8)if(env[j]>m)m=env[j];return m}));if(N<FPS*4||top<1)return null;
  const sm=new Float32Array(N);for(let i=2;i<N-2;i++)sm[i]=(env[i-2]+2*env[i-1]+3*env[i]+2*env[i+1]+env[i+2])/9;
  const at=(a,f)=>{const i=f|0;return i+1<N?a[i]+(a[i+1]-a[i])*(f-i):0},corr=L=>{let v=0;for(let i=0;i+L+1<N;i++)v+=sm[i]*at(sm,i+L);return v/(N-L)};
@@ -511,16 +513,20 @@ function findBeeps(h,use){const{N}=h,sing=h.sing,clean=use||sing,K=KEYS,rise=new
  const tops=[];for(let f=2;f<N-5;f++){let top=rise[f]>0;for(let j=-5;j<=5&&top;j++)if(j&&(rise[f+j]>rise[f]||j<0&&rise[f+j]==rise[f]))top=false;if(top)tops.push(f)}
  if(!tops.length)return[];const big=tops.map(f=>rise[f]).sort((a,b)=>b-a),need=big[Math.min(big.length-1,big.length*.15|0)]*.4,out=[];
  for(const f of tops){if(rise[f]<need)continue;let k=key[f];if(!use)for(let j=2;j<K;j++)if(at(f+4,j)+at(f+5,j)-at(f-4,j)*2>at(f+4,k)+at(f+5,k)-at(f-4,k)*2)k=j;const full=at(f+4,k);let e=f+4;while(e<N&&e-f<FPS*6&&Math.max(at(e,k),at(e+1,k),at(e+2,k))>full*.55)e++;
-  let s=f-4;while(s<f+3&&at(s,k)-at(f-5,k)<(full-at(f-5,k))*.45)s++;out.push({f:s,k,len:e-s,v:rise[f]})}return out}
+  let s=f-4;while(s<f+3&&at(s,k)-at(f-5,k)<(full-at(f-5,k))*.45)s++;const bit=h.tone.slice(f,Math.min(N,f+Math.max(6,Math.min(e-f,22)))).sort();const thick=h.body.slice(f+2,f+12).sort();out.push({f:s,k,len:e-s,v:rise[f],b:bit[bit.length>>1],e:thick[thick.length>>1]})}
+ // singing is the fullest sound in the song, so beeps far thinner than usual are only backing music, like in an intro before anyone sings
+ const es=out.map(q=>q.e).sort((a,b)=>a-b),thin=es[es.length>>1]-13;return out.filter(q=>q.e>=thin)}
 // who sings each beep: the low voice is the enemy, the high voice is you. Single beeps can be high or low for either singer,
 // so it looks for the split that fits whole phrases: changing singer costs something, less every two beats or after a rest. null if there's only one voice
-function voices(line,bar){const ks=line.map(q=>q.k).sort((a,b)=>a-b),avg=a=>a.reduce((x,y)=>x+y,0)/a.length;let cut=0,top=-1;for(let i=1;i<ks.length;i++)if(ks[i]!=ks[i-1]){const a=ks.slice(0,i),b=ks.slice(i),v=a.length*b.length*(avg(b)-avg(a))**2;if(v>top){top=v;cut=i}}
- if(!cut)return null;let lo=avg(ks.slice(0,cut)),hi=avg(ks.slice(cut)),side=[];
- for(let turn=0;turn<6;turn++){const from=[],fit=(q,m)=>(q.k-m)**2/32;let c=[fit(line[0],lo),fit(line[0],hi)];
-  for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],sw=(b.y/bar*2|0)!=(a.y/bar*2|0)?1.5:5,cost=b.y-a.y>bar/4?sw*.7:sw,f=[c[1]+cost<c[0]?1:0,c[0]+cost<c[1]?0:1];from.push(f);c=[Math.min(c[0],c[1]+cost)+fit(b,lo),Math.min(c[1],c[0]+cost)+fit(b,hi)]}
-  let w=c[1]<c[0]?1:0;side=[w];for(let i=from.length-1;i>=0;i--)side.unshift(w=from[i][w]);const L=line.filter((q,i)=>!side[i]),U=line.filter((q,i)=>side[i]);if(Math.min(L.length,U.length)<Math.max(3,line.length*.1))return null;lo=avg(L.map(q=>q.k));hi=avg(U.map(q=>q.k))}
- // two real singers sit well apart; one singer's own highs and lows don't
- const spread=Math.sqrt(line.reduce((a,q,i)=>a+(q.k-(side[i]?hi:lo))**2,0)/line.length);return hi-lo<4||hi-lo<spread*1.6?null:side}
+function voices(line,bar){const n=line.length,avg=(a,x)=>a.reduce((t,q)=>t+q[x],0)/a.length;
+ const split=x=>{const a=[...line].sort((p,q)=>p[x]-q[x]),all=avg(a,x)*n;let cut=0,top=-1,sum=0,side,mid,wide;for(let i=1;i<n;i++){sum+=a[i-1][x];if(a[i][x]==a[i-1][x])continue;const v=i*(n-i)*((all-sum)/(n-i)-sum/i)**2;if(v>top){top=v;cut=i}}
+  if(!cut)return null;let two=[a.slice(0,cut),a.slice(cut)];
+  for(let turn=0;turn<8;turn++){mid=two.map(g=>avg(g,x));wide=Math.sqrt(two.reduce((t,g,i)=>t+g.reduce((t,q)=>t+(q[x]-mid[i])**2,0),0)/n);const far=(q,i)=>((q[x]-mid[i])/Math.max(x=='k'?4:3,wide))**2/2,from=[];let c=[far(line[0],0),far(line[0],1)];
+   for(let i=1;i<n;i++){const p=line[i-1],q=line[i],sw=(q.y/bar*2|0)!=(p.y/bar*2|0)?1.5:5,cost=q.y-p.y>bar/4?sw*.7:sw,f=[c[1]+cost<c[0]?1:0,c[0]+cost<c[1]?0:1];from.push(f);c=[Math.min(c[0],c[1]+cost)+far(q,0),Math.min(c[1],c[0]+cost)+far(q,1)]}
+   let w=c[1]<c[0]?1:0;side=[w];for(let i=n-2;i>=0;i--)side.unshift(w=from[i][w]);two=[0,1].map(v=>line.filter((q,i)=>side[i]==v));if(Math.min(two[0].length,two[1].length)<Math.max(3,n*.1))return null}
+  const gap=avg(two[1],x)-avg(two[0],x);return{side,gap,clear:gap/Math.max(wide,1e-9),up:avg(two[1],'k')-avg(two[0],'k')}};
+ // two real singers sit well apart; one singer's own highs and lows don't. When pitch can't tell them apart, the sound of the voice might: a bright one and a dull one
+ const k=split('k');if(k&&k.gap>=4&&k.clear>=1.6)return k.side;const b=split('b');return b&&b.gap>=8&&b.clear>=1.2?b.up<-2?b.side.map(v=>1-v):b.side:null}
 // arrows on the song's beeps: pitch picks the arrow (low left, high right) and long beeps become holds
 function beepNotes(h,g,lvl,mode){const list=findBeeps(h,mode===false?null:onlyVoices(h,g));if(list.length<8)return null;const o=g.off/1000*FPS;let bpm=g.bpm,H=30/bpm*FPS;
  // many beeps between the rows means quick singing, so use a grid twice as fine
