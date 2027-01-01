@@ -224,9 +224,9 @@ const touch={};c.onpointerup=c.onpointercancel=e=>{const l=touch[e.pointerId];if
 c.onpointerdown=e=>{if(state=='play'){if(!touchOn){if(e.pointerType!='touch')return;flipTouch()} // a finger on the stage means a phone, so switch touch back on
  e.preventDefault();const q=c.getBoundingClientRect(),k=Math.min(q.width/600,q.height/640),X=(e.clientX-q.left-(q.width-600*k)/2)/k,l=Math.max(0,Math.min(3,Math.floor((X-12)/144)));touch[e.pointerId]=l;hit(l);return}if(state!='settings'){press();return}const r=c.getBoundingClientRect(),s=Math.min(r.width/600,r.height/640),y=(e.clientY-r.top-(r.height-640*s)/2)/s;const row=y>150&&y<480?(y-150)/66|0:-1;if(row>=0)[toggle,flip,dress,flipTouch,flipBeeps][row]();else if(y>490&&y<552)home();};
 const KEY={ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3,a:0,s:1,w:2,d:3};
-onkeyup=e=>{if(KEY[e.key]!=null){if(ed)ed.up(KEY[e.key]);release(KEY[e.key])}};// no long-press menu on the stage and buttons, but text boxes need it for Copy and Paste
+onkeyup=e=>{if(ed&&(e.key=='1'||e.key=='2'))ed.unmark();if(KEY[e.key]!=null){if(ed)ed.up(KEY[e.key]);release(KEY[e.key])}};// no long-press menu on the stage and buttons, but text boxes need it for Copy and Paste
 oncontextmenu=e=>{if(!e.target.closest?.('input,textarea'))e.preventDefault()};
-onkeydown=e=>{if(ui.style.display=='flex'){if(ed&&ed.on()&&KEY[e.key]!=null&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();if(!e.repeat)ed.down(KEY[e.key]);return}if(picking&&SONGS[e.key-1])pick(e.key-1);return}if(e.repeat)return;const i=KEY[e.key];if(e.key==' '||i!=null)e.preventDefault();if(e.key=='Escape'){testing?editor(edTop):home();return}if(state=='settings'){if(e.key==' '||e.key=='Enter')toggle();return}if(state!='play'){if(e.key==' '||e.key=='Enter')start();return}if(e.key==' ')dodge();else if(i!=null)hit(i)};
+onkeydown=e=>{if(ui.style.display=='flex'){if(ed&&ed.on()&&!/INPUT|SELECT/.test(e.target.tagName)&&(KEY[e.key]!=null||' 12'.includes(e.key))){e.preventDefault();if(!e.repeat){if(KEY[e.key]!=null)ed.down(KEY[e.key]);else if(e.key==' ')ed.dodge();else ed.mark(+e.key)}return}if(picking&&SONGS[e.key-1])pick(e.key-1);return}if(e.repeat)return;const i=KEY[e.key];if(e.key==' '||i!=null)e.preventDefault();if(e.key=='Escape'){testing?editor(edTop):home();return}if(state=='settings'){if(e.key==' '||e.key=='Enter')toggle();return}if(state!='play'){if(e.key==' '||e.key=='Enter')start();return}if(e.key==' ')dodge();else if(i!=null)hit(i)};
 function addSplash(l,sick){if(cust.splash.style=='none'||cust.splash.sick&&!sick)return;splashes.push({l,at:now(),seed:Math.random()*7});if(splashes.length>12)splashes.shift()}
 const splashCol=(l,seed)=>cust.splash.col=='rainbow'?'hsl('+((seed*51+Date.now()/6)%360|0)+',100%,62%)':cust.splash.col||COL[l];
 // one splash at (a,b); p runs from 0 (just hit) to 1 (gone), k is the size
@@ -580,9 +580,9 @@ function editor(scroll,news){page();const top=el('div');top.className='row';cons
  const more=el('button','Make song longer',()=>{if(d.rows<1984){d.rows+=32;addRows()}},box);more.style.flex='none';
  function paint(l){const on=Array(d.rows),ghost=Array(d.rows);for(const n of d.notes)if(n[1]==l)for(let y=n[0];y<=n[0]+n[2]&&y<d.rows;y++)if(l==4||(n[3]||0)==who)on[y]??=n;else ghost[y]=1;
   for(let y=0;y<d.rows;y++){const n=on[y],b=cells[y][l],t=n?y==n[0]?n[4]==2?'💀':n[4]?'👊':l<4?AR[l]:'!':'│':start0&&start0[0]==y&&start0[1]==l?'…':'',c=n?n[4]==2?'#000':l<4?COL[l]:'#ff3b4e':l<4&&ghost[y]?'#777':'';if(b.textContent!=t)b.textContent=t;if(b.dataset.c!=c){b.dataset.c=c;b.style.background=c}}}
- function labels(){wb.textContent=who?'Editing: bot’s turn':'Editing: your turn';hb.textContent='Placing: '+['tap notes','hold notes','👊 punch notes','💀 death notes'][hold];sb.style.background=swap?'#ffe14d':'';sb.ariaPressed=swap;dim();hint();for(let l=0;l<5;l++)paint(l)}
+ function labels(){wb.textContent=who?'Editing: bot’s turn':'Editing: your turn';hb.textContent='Placing: '+['tap notes','hold notes','👊 punch notes','💀 death notes'][hold];sb.style.background=swap?'#ffe14d':'';sb.ariaPressed=swap;dim();hint();if(who)mark=0;marks();for(let l=0;l<5;l++)paint(l)}
  function dim(){const e=undo.d!=d||!undo.list.length;ub.disabled=e;ub.style.opacity=e?.5:1}
- function hint(){msg.textContent=swap?'Tap any box in a turn to give that turn to the other singer.':playing?'Tap the arrows below (or your keyboard) to the music!':hold==3?'Tap any arrow box to add a 💀. Hitting it loses the game!':hold==2?'Tap any arrow box to add a 👊.':hold?'Tap where a hold starts, then where it ends.':'Tap a box to add or remove. ! is a punch.'}
+ function hint(){msg.textContent=swap?'Tap any box in a turn to give that turn to the other singer.':playing?who?'Tap an arrow for a note. Keep holding it for a long one.':'Tap an arrow for a note, or keep holding it for a long one. Tap 👊 or 💀 to change your next arrow.':hold==3?'Tap any arrow box to add a 💀. Hitting it loses the game!':hold==2?'Tap any arrow box to add a 👊.':hold?'Tap where a hold starts, then where it ends.':'Tap a box to add or remove. ! is a punch.'}
  const find=(y,l)=>d.notes.findIndex(n=>n[1]==l&&(l==4||(n[3]||0)==who)&&y>=n[0]&&y<=n[0]+n[2]);
  function back(){if(undo.d!=d||!undo.list.length)return;const u=undo.list.pop();stop();start0=null;d.notes=JSON.parse(u.notes);d.turn=u.turn;if(u.all&&u.all.key==musId(d)&&(u.all.bpm!=d.bpm||u.all.off!=(d.off||0)||u.rows<rows.length)){d.bpm=u.all.bpm;d.off=u.all.off;d.rows=u.rows;editor(box.scrollTop,'Undone.');return}labels();msg.textContent='Undone.'}
  // a turn is 16 rows, or the length the bot used; everything sung in it changes hands, and doing it again changes it back
@@ -597,20 +597,27 @@ function editor(scroll,news){page();const top=el('div');top.className='row';cons
   const o=start0;start0=null;if(o)paint(o[1]);paint(l);dim();hint()}
  // playback: row y sounds at y half-beats after the first beat
  let playing=false,music=false,e0=0,cur=-1,turn=0;const H=()=>30/d.bpm,pos=()=>music?M.currentTime-(d.off||0)/1000:A?A.currentTime-e0:0;
- function stop(){turn++;playing=false;M.pause();pb.textContent='▶ Play from here';keys.style.display='none';if(rows[cur])rows[cur].classList.remove('on');cur=-1;down2.fill(null);hint()}
- async function go(){const my=++turn,from=firstRow();playing=true;swap=false;start0=null;if(!A)A=new(window.AudioContext||window.webkitAudioContext)();A.resume();music=false;
+ function stop(){turn++;playing=false;M.pause();pb.textContent='▶ Play from here';keys.style.display=extra.style.display='none';hb.style.display='';mark=0;markOn=false;if(rows[cur])rows[cur].classList.remove('on');cur=-1;down2.fill(null);hint()}
+ async function go(){const my=++turn,from=firstRow();playing=true;swap=false;start0=null;hold=0;mark=0;if(!A)A=new(window.AudioContext||window.webkitAudioContext)();A.resume();music=false;
   if(musId(d)){pb.textContent='Loading…';const ok=await loadMusic(d);if(my!=turn||!box.isConnected)return;if(ok){M.currentTime=(d.off||0)/1000+from*H();try{await M.play();music=true}catch(e){}if(my!=turn||!box.isConnected)return}}
-  if(!music)e0=A.currentTime+.15-from*H();pb.textContent='■ Stop';keys.style.display='';labels();if(musId(d)&&!music)msg.textContent='This song’s music isn’t on this device, so this is the normal game beat.';tick()}
+  if(!music)e0=A.currentTime+.15-from*H();pb.textContent='■ Stop';keys.style.display=extra.style.display='';hb.style.display='none';labels();if(musId(d)&&!music)msg.textContent='This song’s music isn’t on this device, so this is the normal game beat.';tick()}
  function tick(){if(!playing||!box.isConnected)return;if(music?M.ended:cur>=d.rows-1){stop();return}const y=Math.floor(pos()/H()+.02);
-  if(y!=cur){if(rows[cur])rows[cur].classList.remove('on');cur=y;if(music&&y>d.rows-12&&d.rows<1984){d.rows+=32;addRows()}
+  down2.forEach((n,l)=>n&&grow(n,l));if(y!=cur){if(rows[cur])rows[cur].classList.remove('on');cur=y;if(music&&y>d.rows-12&&d.rows<1984){d.rows+=32;addRows()}
    if(rows[y]){rows[y].classList.add('on');box.scrollTop=rows[y].offsetTop-rows[0].offsetTop-box.clientHeight*.35;
     if(!music&&y%2==0){const b=y/2;tone(b%2?180:70,.18,b%2?'triangle':'sine',.5);tone([98,98,117,87][(b/4|0)%4],.3,'sawtooth',.05)}
     for(const n of d.notes)if(n[0]==y&&n[1]<4&&n[4]!=2&&fresh!=n)beeps?beep(n[1],n[3]?0:1,n[2]*H()):tone(n[3]?900:1300,.05,'triangle',.14)}}requestAnimationFrame(tick)}
- // tapping along drops a note on the nearest row; in hold mode, keep pressing to make it longer
- const down2=[null,null,null,null];let fresh=null;
- const live={on:()=>playing,down(l){if(!playing)return;const y=Math.round(pos()/H());if(y<0||y>=d.rows||find(y,l)>=0)return;snap();dim();const n=[y,l,0,who,hold>1?hold-1:0];d.notes.push(n);down2[l]=fresh=n;beep(l,who?0:1);paint(l)},
-  up(l){const n=down2[l];down2[l]=null;if(!n||!playing||hold!=1)return;const y=Math.min(d.rows-1,Math.round(pos()/H()));if(y>n[0]&&!d.notes.some(m=>m!=n&&m[1]==l&&(m[3]||0)==n[3]&&m[0]>n[0]&&m[0]<=y)){n[2]=y-n[0];paint(l)}}};ed=live;
- const keys=el('div');keys.className='row keysrow';keys.style.display='none';AR.forEach((a,l)=>{const b=el('button',a,null,keys);b.ariaLabel='Place '+DIR[l];b.style.background=COL[l];b.onpointerdown=e=>{e.preventDefault();live.down(l)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>live.up(l)});
+ // tapping along drops a note on the nearest row; keep pressing and it becomes a hold that grows with the music.
+ // mark: 1 = 👊, 2 = 💀 for the next arrow only, or for every arrow while its button is held down
+ const down2=[null,null,null,null],since=[0,0,0,0];let fresh=null,mark=0,markOn=false,markUsed=false;
+ function grow(n,l){if(n[4]||pos()-since[l]<.28)return;const y=Math.min(d.rows-1,Math.round(pos()/H()));if(y>n[0]+n[2]&&!d.notes.some(m=>m!=n&&m[1]==l&&(m[3]||0)==n[3]&&m[0]>n[0]&&m[0]<=y)){n[2]=y-n[0];paint(l)}}
+ function marks(){[pu,de].forEach((b,i)=>{const on=mark==i+1;b.style.background=on?'#ffe14d':'';b.ariaPressed=on;b.disabled=!!who;b.style.opacity=who?.4:1})}
+ const live={on:()=>playing,down(l){if(!playing)return;const y=Math.round(pos()/H());if(y<0||y>=d.rows||find(y,l)>=0)return;snap();dim();const n=[y,l,0,who,who?0:mark];d.notes.push(n);if(markOn)markUsed=true;else mark=0;marks();down2[l]=fresh=n;since[l]=pos();beep(l,who?0:1);paint(l)},
+  up(l){const n=down2[l];down2[l]=null;if(n&&playing)grow(n,l)},
+  dodge(){if(!playing)return;const y=Math.round(pos()/H());if(y<0||y>=d.rows||find(y,4)>=0)return;snap();dim();d.notes.push([y,4,0,who,0]);paint(4)},
+  mark(k){if(!playing||who)return;mark=mark==k?0:k;markOn=mark>0;markUsed=false;marks()},unmark(){if(markOn&&markUsed)mark=0;markOn=false;marks()}};ed=live;
+ const extra=el('div');extra.className='row tools';extra.style.display='none';const key2=(t,name,down,up)=>{const b=el('button',t,null,extra);b.ariaLabel=name;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down()};if(up)b.onpointerup=b.onpointercancel=up;return b};
+ const pu=key2('👊 Punch','Next arrow is a punch',()=>live.mark(1),live.unmark),de=key2('💀 Death','Next arrow is a death note',()=>live.mark(2),live.unmark);key2('! Dodge','Place a dodge',live.dodge);
+ const keys=el('div');keys.className='row keysrow';keys.style.display='none';AR.forEach((a,l)=>{const b=el('button',a,null,keys);b.ariaLabel='Place '+DIR[l];b.style.background=COL[l];b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);live.down(l)};b.onpointerup=b.onpointercancel=()=>live.up(l)});
  const bar=el('div');bar.className='row';const ok=()=>d.notes.some(n=>n[1]<4&&!n[3]&&n[4]!=2)||(msg.textContent='Add at least one arrow on your turn first!',false);
  el('button','Back',home,bar);el('button','Test',()=>{if(ok()){edTop=box.scrollTop;play(d,1)}},bar);
  el('button','Test from here',()=>{const y=playing&&cur>0?cur:firstRow();if(!d.notes.some(n=>n[1]<4&&n[0]>=y)){msg.textContent='There are no arrows after this spot.';return}edTop=rows[y].offsetTop-rows[0].offsetTop;playFrom(d,y)},bar);bar.classList.add('tools');el('button','Publish',()=>ok()&&publish(),bar);
